@@ -53,6 +53,7 @@ vi.mock("@/lib/portal-profile", async () => {
   );
   return {
     ...actual,
+    fetchAgentDesignation: () => Promise.resolve("ibo"),
     fetchPortalProfile: () => fetchResult(),
     resolveCountyForZip: () => Promise.resolve("Ramsey"),
     getProfilePhotoUrl: () => null,
@@ -158,6 +159,14 @@ describe("portal profile details tab", () => {
 
     expect(await screen.findByLabelText(/^First name/)).toBeInTheDocument();
     await waitFor(() => expect(toastError).toHaveBeenCalledWith("Unable to load profile."));
+  });
+
+  it("shows the account designation before a profile has been created", async () => {
+    fetchResult = () => Promise.resolve(null);
+
+    renderProfile();
+
+    expect(await screen.findByText("IBO", { exact: true })).toBeInTheDocument();
   });
 
   it("renders the populated details tab as tabs, panes and a save bar", async () => {

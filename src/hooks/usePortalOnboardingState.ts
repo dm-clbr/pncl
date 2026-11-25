@@ -34,7 +34,10 @@ export function usePortalOnboardingState() {
 
   const resolvedTodos = useMemo(() => {
     const description = buildCarrierApplicationsDescription(carriers);
-    return filterPortalTodosForAgent(todos, profile?.agent_designation).map((todo) => ({
+    const applicableTodos = profile?.agent_designation
+      ? filterPortalTodosForAgent(todos, profile.agent_designation)
+      : todos;
+    return applicableTodos.map((todo) => ({
       ...todo,
       description: todo.id === CARRIER_APPLICATIONS_TODO_ID && description ? description : todo.description,
       completed: isTodoCompleted(user, todo, {

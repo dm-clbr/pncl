@@ -1,9 +1,9 @@
-import { validateAgentDesignation, resolveAgentDesignation } from "../_shared/agentDesignation.ts";
-import { loadAgentDesignations } from "../_shared/portalAgentDesignations.ts";
+import { validateAgentDesignation } from "../_shared/agentDesignation.ts";
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { AdminAuthError, requireAdmin } from "../_shared/adminAuth.ts";
 import { errorResponse, handleCors, jsonResponse } from "../_shared/cors.ts";
 import { logOnboarding } from "../_shared/logger.ts";
+import { getEmailDomain } from "../_shared/onboarding.ts";
 import { lookupCountyFromZip } from "../_shared/usZipCounty.ts";
 
 const US_STATE_CODES = new Set([
@@ -90,104 +90,60 @@ serve(async (req) => {
 
     const hasDesignation = "agentDesignation" in fields;
     const designation = hasDesignation ? validateAgentDesignation(fields.agentDesignation) : undefined;
-    if (Object.keys(updates).length === 0 && !hasDesignation) {
+    const hasProfileUpdates = Object.keys(updates).length > 0;
+    if (!hasProfileUpdates && !hasDesignation) {
       return errorResponse("No editable fields provided", 400, "invalid_payload");
+    }
+    if ("cascadeDesignation" in body && (!hasDesignation || typeof body.cascadeDesignation !== "boolean")) {
+      return errorResponse("cascadeDesignation must be a boolean paired with agentDesignation", 400, "invalid_payload");
     }
 
     if (updates.first_name === null || updates.last_name === null) {
       return errorResponse("First and last name cannot be empty", 400, "invalid_payload");
     }
 
-    const { data: existing, error: existingError } = await adminClient
-      .from("portal_profiles")
-      .select("*")
-      .eq("user_id", userId)
-      .maybeSingle();
-
-    if (existingError) {
-      throw new Error(existingError.message);
-    }
-
-    if (!existing && (!updates.first_name || !updates.last_name)) {
-      return errorResponse(
-        "This user has no portal profile yet; first and last name are required to create one.",
-        400,
-        "invalid_payload",
-      );
-    }
-
-    const current = (existing ?? {}) as Record<string, unknown>;
-    const zipForCounty = typeof updates.address_zip === "string"
-      ? updates.address_zip
-      : typeof current.address_zip === "string"
-        ? current.address_zip
-        : null;
-
-    if (zipForCounty && /^\d{5}$/.test(zipForCounty.trim())) {
-      const county = lookupCountyFromZip(zipForCounty.trim());
-      if (!county) {
-        return errorResponse(
-          "Unable to determine county from that ZIP code",
-          400,
-          "invalid_payload",
-        );
-      }
-      updates.county = county;
-    }
-
-    // Diff against current values so the audit trail records real changes only.
-    const changes: Record<string, { from: unknown; to: unknown }> = {};
-    if (designation) {
-      const designations = await loadAgentDesignations(adminClient, [userId]);
-      const previous = resolveAgentDesignation(designations.get(userId));
-      if (previous !== designation) changes.agent_designation = { from: previous, to: designation };
-    }
-    for (const [column, next] of Object.entries(updates)) {
-      const previous = current[column] ?? null;
-      const same = Array.isArray(next) && Array.isArray(previous)
-        ? JSON.stringify(next) === JSON.stringify(previous)
-        : previous === next;
-      if (!same) {
-        changes[column] = { from: previous, to: next };
-      }
-    }
-
-    if (Object.keys(changes).length === 0) {
-      return jsonResponse({ message: "No changes to save." });
-    }
-
-    if (Object.keys(updates).some((column) => column in changes)) {
-      const { error: upsertError } = await adminClient
+    if (hasProfileUpdates) {
+      const { data: existing, error: existingError } = await adminClient
         .from("portal_profiles")
-        .upsert({ user_id: userId, ...updates }, { onConflict: "user_id" });
-      if (upsertError) throw new Error(upsertError.message);
-    }
-    if (changes.agent_designation) {
-      const { error } = await adminClient.from("portal_agent_designations")
-        .upsert({ user_id: userId, designation }, { onConflict: "user_id" });
-      if (error) throw new Error(error.message);
+        .select("address_zip")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (existingError) throw new Error(existingError.message);
+
+      const zipForCounty = typeof updates.address_zip === "string" ? updates.address_zip : existing?.address_zip;
+      if (zipForCounty && /^\d{5}$/.test(zipForCounty.trim())) {
+        const county = lookupCountyFromZip(zipForCounty.trim());
+        if (!county) {
+          return errorResponse("Unable to determine county from that ZIP code", 400, "invalid_payload");
+        }
+        updates.county = county;
+      }
     }
 
-    const { error: auditError } = await adminClient
-      .from("admin_audit_log")
-      .insert({
-        admin_user_id: adminUser.id,
-        target_user_id: userId,
-        action: "profile_updated",
-        changes,
-      });
-
-    if (auditError) {
-      logOnboarding("admin_audit_log_write_failed", { userId, error: auditError.message }, "warn");
-    }
+    const { data: result, error } = await adminClient.rpc("admin_save_portal_profile", {
+      p_admin_id: adminUser.id,
+      p_user_id: userId,
+      p_domain: getEmailDomain(),
+      p_profile_updates: updates,
+      p_designation: designation ?? null,
+      // Older admin tabs lack the scope control and must keep their individual-save behavior.
+      p_cascade_designation: body.cascadeDesignation === true,
+    });
+    if (error) throw new Error(error.message);
+    if (!result) throw new Error("Unable to save profile");
+    if (!result.updated) return jsonResponse({ message: "No changes to save." });
 
     logOnboarding("admin_user_profile_updated", {
       userId,
       adminUserId: adminUser.id,
-      fields: Object.keys(changes),
+      downlineUpdated: result.downlineUpdated,
     });
 
-    return jsonResponse({ message: "Profile updated." });
+    const count: number = result.downlineUpdated;
+    const message = count > 0
+      ? `Profile updated. ${count} downline ${count === 1 ? "designation" : "designations"} updated.`
+      : "Profile updated.";
+    return jsonResponse({ message });
   } catch (error) {
     if (error instanceof AdminAuthError) {
       return errorResponse(error.message, error.status, error.code);

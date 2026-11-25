@@ -1322,7 +1322,7 @@ export interface AdminEditableProfileFields {
 /** Admin correction of an agent's portal profile; changes are audit-logged server-side. */
 export async function updateUserProfileFields(
   accessToken: string,
-  input: { userId: string; fields: AdminEditableProfileFields },
+  input: { userId: string; fields: AdminEditableProfileFields; cascadeDesignation?: boolean },
 ): Promise<{ message: string }> {
   return adminFetch("admin-update-user-profile", accessToken, {
     method: "POST",

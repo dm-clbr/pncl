@@ -1,5 +1,5 @@
 import {ProfileSyncFields,type ProfileSyncHandle} from '@/components/ProfileSyncFields';
-import { resolveAgentDesignation } from "@/lib/agent-designation";
+import { resolveAgentDesignation, type AgentDesignation } from "@/lib/agent-designation";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { BadgeCheck, Camera, FileText, KeyRound, LogOut, Shield, UserRound, UsersRound, type LucideIcon } from "lucide-react";
@@ -28,6 +28,7 @@ import { isEmailConfirmed, useAuth } from "@/contexts/AuthContext";
 import { formatAgentPhoneInput } from "@/lib/agent-phone";
 import {
   CLOTHING_SIZES,
+  fetchAgentDesignation,
   fetchPortalProfile,
   formatAgentNumber,
   getDefaultProfileValues,
@@ -167,6 +168,7 @@ export default function PortalProfile() {
   const [syncingRecoveryEmail, setSyncingRecoveryEmail] = useState(false);
   const [form, setForm] = useState<PortalProfileFormValues>(EMPTY_FORM);
   const [profileRow, setProfileRow] = useState<PortalProfile | null>(null);
+  const [designationWithoutProfile, setDesignationWithoutProfile] = useState<AgentDesignation | null>(null);
   const [photoPath, setPhotoPath] = useState<string | null>(null);
   const [photoCacheBuster, setPhotoCacheBuster] = useState<string | null>(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
@@ -350,15 +352,18 @@ export default function PortalProfile() {
     let cancelled = false;
 
     void fetchPortalProfile(user.id)
-      .then((profile) => {
+      .then(async (profile) => {
         if (cancelled) return;
+        setProfileRow(profile);
         if (profile) {
-          setProfileRow(profile);
           setForm(profileToFormValues(profile));
           setPhotoPath(profile.profile_photo_path);
           setPhotoCacheBuster(profile.updated_at);
         } else {
           setForm(getDefaultProfileValues(user));
+          setDesignationWithoutProfile(null);
+          const designation = await fetchAgentDesignation(user.id);
+          if (!cancelled) setDesignationWithoutProfile(designation);
         }
       })
       .catch((err) => {
@@ -644,7 +649,7 @@ export default function PortalProfile() {
                       <span>Agent ID</span>
                       <strong>{agentNumber ?? "Pending assignment"}</strong>
                     </div>
-                    <div><span>Agent designation</span><strong>{resolveAgentDesignation(profileRow?.agent_designation).toUpperCase()}</strong></div>
+                    <div><span>Agent designation</span><strong>{resolveAgentDesignation(profileRow?.agent_designation ?? designationWithoutProfile).toUpperCase()}</strong></div>
                     <CompensationTierDisclosure tier={profileRow?.comp_level} />
                     {todoTotal > 0 && (
                       <div>

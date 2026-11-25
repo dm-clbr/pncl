@@ -213,7 +213,7 @@ export function getProfilePhotoUrl(
   return `${data.publicUrl}${separator}v=${encodeURIComponent(String(cacheBuster))}`;
 }
 
-async function fetchAgentDesignation(userId: string): Promise<AgentDesignation> {
+export async function fetchAgentDesignation(userId: string): Promise<AgentDesignation> {
   const { data, error } = await getSupabaseClient()
     .from("portal_agent_designations")
     .select("designation")

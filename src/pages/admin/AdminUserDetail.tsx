@@ -474,7 +474,7 @@ export default function AdminUserDetail() {
               </div>
               <div className="admin-genesis-details-item">
                 <dt>Agent designation</dt>
-                <dd>{resolveAgentDesignation(profile.portalProfile?.agentDesignation).toUpperCase()}</dd>
+                <dd>{resolveAgentDesignation(agent.agentDesignation ?? profile.portalProfile?.agentDesignation).toUpperCase()}</dd>
               </div>
               <div className="admin-genesis-details-item">
                 <dt>Comp level</dt>
@@ -905,6 +905,7 @@ export default function AdminUserDetail() {
               userId={userId}
               userName={agent?.name ?? "this user"}
               profile={profile.portalProfile}
+              agentDesignation={agent?.agentDesignation}
               accessToken={session.access_token}
               onClose={() => setEditingProfile(false)}
               onSaved={() => {

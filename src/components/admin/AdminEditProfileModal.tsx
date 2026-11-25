@@ -1,5 +1,5 @@
-import { resolveAgentDesignation } from "@/lib/agent-designation";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { resolveAgentDesignation, type AgentDesignation } from "@/lib/agent-designation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAdminModal } from "@/components/admin/useAdminModal";
 import { X } from "lucide-react";
 import {
@@ -22,9 +22,9 @@ interface FormState {
   stateLicenseNumbers: string;
 }
 
-function toFormState(profile: AdminUserPortalProfile | null): FormState {
+function toFormState(profile: AdminUserPortalProfile | null, designation: AgentDesignation): FormState {
   return {
-    agentDesignation: resolveAgentDesignation(profile?.agentDesignation),
+    agentDesignation: designation,
     firstName: profile?.firstName ?? "",
     lastName: profile?.lastName ?? "",
     addressLine1: profile?.addressLine1 ?? "",
@@ -43,6 +43,7 @@ export default function AdminEditProfileModal({
   userId,
   userName,
   profile,
+  agentDesignation,
   accessToken,
   onClose,
   onSaved,
@@ -50,13 +51,20 @@ export default function AdminEditProfileModal({
   userId: string;
   userName: string;
   profile: AdminUserPortalProfile | null;
+  agentDesignation?: AgentDesignation;
   accessToken: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [form, setForm] = useState<FormState>(() => toFormState(profile));
+  const initialDesignation = resolveAgentDesignation(agentDesignation ?? profile?.agentDesignation);
+  const [form, setForm] = useState<FormState>(() => toFormState(profile, initialDesignation));
+  const [cascadeDesignation, setCascadeDesignation] = useState(true);
   const [saving, setSaving] = useState(false);
   const [resolvedCounty, setResolvedCounty] = useState<string | null>(profile?.county ?? null);
+  const designationChanged = form.agentDesignation !== initialDesignation;
+  const hasProfileFields = Boolean(profile) || Object.entries(form).some(
+    ([field, value]) => field !== "agentDesignation" && value.trim() !== "",
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -75,7 +83,7 @@ export default function AdminEditProfileModal({
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
 
-    if (!form.firstName.trim() || !form.lastName.trim()) {
+    if (hasProfileFields && (!form.firstName.trim() || !form.lastName.trim())) {
       toast.error("First and last name are required.");
       return;
     }
@@ -96,18 +104,20 @@ export default function AdminEditProfileModal({
     try {
       const result = await updateUserProfileFields(accessToken, {
         userId,
+        ...(designationChanged ? { cascadeDesignation } : {}),
         fields: {
-          ...(form.agentDesignation !== resolveAgentDesignation(profile?.agentDesignation)
-            ? { agentDesignation: resolveAgentDesignation(form.agentDesignation) } : {}),
-          firstName: form.firstName,
-          lastName: form.lastName,
-          addressLine1: form.addressLine1 || null,
-          addressCity: form.addressCity || null,
-          addressState: form.addressState || null,
-          addressZip: form.addressZip || null,
-          npn: form.npn || null,
-          eoPolicyNumber: form.eoPolicyNumber || null,
-          stateLicenseNumbers,
+          ...(designationChanged ? { agentDesignation: resolveAgentDesignation(form.agentDesignation) } : {}),
+          ...(hasProfileFields ? {
+            firstName: form.firstName,
+            lastName: form.lastName,
+            addressLine1: form.addressLine1 || null,
+            addressCity: form.addressCity || null,
+            addressState: form.addressState || null,
+            addressZip: form.addressZip || null,
+            npn: form.npn || null,
+            eoPolicyNumber: form.eoPolicyNumber || null,
+            stateLicenseNumbers,
+          } : {}),
         },
       });
       toast.success(result.message);
@@ -160,14 +170,33 @@ export default function AdminEditProfileModal({
               <option value="loa">LOA</option>
               <option value="ibo">IBO</option>
             </select>
-            <small id="admin-agent-designation-help" className="admin-field-hint">IBOs skip PNCL W-9, direct deposit, and comp agreement steps.</small>
+            <small id="admin-agent-designation-help" className="admin-field-hint">Designation controls which PNCL onboarding steps and forms apply.</small>
+            {designationChanged && (
+              <>
+                <label className="admin-field admin-field-checkbox">
+                  <input
+                    type="checkbox"
+                    checked={cascadeDesignation}
+                    disabled={saving}
+                    aria-describedby="admin-cascade-designation-help"
+                    onChange={(event) => setCascadeDesignation(event.target.checked)}
+                  />
+                  <span>Apply to the entire downline</span>
+                </label>
+                <small id="admin-cascade-designation-help" className="admin-field-hint">
+                  {cascadeDesignation
+                    ? "This overrides existing designations at every level below this agent."
+                    : "This saves an individual exception. A future upline change can override it."}
+                </small>
+              </>
+            )}
           </div>
           <label className="admin-field">
             <span>First name</span>
             <input
               type="text"
               value={form.firstName}
-              required
+              required={hasProfileFields}
               onChange={(event) => updateField("firstName", event.target.value)}
             />
           </label>
@@ -176,7 +205,7 @@ export default function AdminEditProfileModal({
             <input
               type="text"
               value={form.lastName}
-              required
+              required={hasProfileFields}
               onChange={(event) => updateField("lastName", event.target.value)}
             />
           </label>
@@ -258,7 +287,7 @@ export default function AdminEditProfileModal({
           <button type="button" className="admin-secondary-btn" disabled={saving} onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="admin-primary-btn" disabled={saving}>
+          <button type="submit" className="admin-primary-btn" disabled={saving || (!hasProfileFields && !designationChanged)}>
             {saving ? "Saving…" : "Save changes"}
           </button>
         </div>
