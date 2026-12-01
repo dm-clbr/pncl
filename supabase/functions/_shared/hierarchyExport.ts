@@ -2,6 +2,7 @@ import {
   formatCarrierWritingNumbers,
   type CarrierWritingNumber,
 } from "./carrierWritingNumbers.ts";
+import { resolveAgentDesignation, type AgentDesignation } from "./agentDesignation.ts";
 
 export const HIERARCHY_EXPORT_UPLINE_LEVELS = 10;
 
@@ -20,6 +21,7 @@ export interface HierarchyExportAgent {
   email: string;
   agentNumber: number | null;
   npn: string | null;
+  agentDesignation?: AgentDesignation;
   compLevel: number | null;
   compLevelEffectiveAt: string | null;
   phase: string | null;
@@ -184,6 +186,7 @@ export function buildHierarchyExportCsv({
     "Joined",
     ...uplineHeaders,
     "LeadSpply User ID",
+    "Agent designation",
   ];
 
   const rows = exportedAgents.map((agent) => {
@@ -220,6 +223,7 @@ export function buildHierarchyExportCsv({
       agent.createdAt.slice(0, 10),
       ...uplineCells,
       leadspplyUserIds.get(agent.id.toLowerCase()) ?? "",
+      resolveAgentDesignation(agent.agentDesignation).toUpperCase(),
     ].map(csvEscape).join(",");
   });
 

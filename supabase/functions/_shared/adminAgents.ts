@@ -1,7 +1,7 @@
 import { resolveDisplayName } from "./profileDisplayName.ts";
 export { resolveDisplayName } from "./profileDisplayName.ts";
 export { buildAssistHierarchyTree } from "./assistHierarchy.ts";
-import { resolveAgentDesignation } from "./agentDesignation.ts";
+import { resolveAgentDesignation, type AgentDesignation } from "./agentDesignation.ts";
 import { loadAgentDesignations } from "./portalAgentDesignations.ts";
 import type { SupabaseClient, User } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getEmailDomain } from "./onboarding.ts";
@@ -89,7 +89,7 @@ export interface AgentOnboardingDetails {
 export type { GoogleWorkspaceStatus };
 
 export interface AgentSummary {
-  agentDesignation?: "loa" | "ibo";
+  agentDesignation?: AgentDesignation;
   id: string;
   email: string;
   name: string;
@@ -133,6 +133,7 @@ export interface HierarchyMember {
   role: PortalRole;
   status: string | null;
   npn: string | null;
+  agentDesignation: AgentDesignation;
   compLevel: number | null;
   compLevelEffectiveAt: string | null;
   profilePhotoPath: string | null;
@@ -145,6 +146,7 @@ export interface HierarchyNode {
   name: string;
   role: PortalRole;
   status: string | null;
+  agentDesignation?: AgentDesignation;
   compLevel: number | null;
   compLevelEffectiveAt: string | null;
   profilePhotoPath: string | null;
@@ -685,6 +687,7 @@ function toHierarchyMember(
     role: agent.role,
     status: agent.status,
     npn: agent.npn,
+    agentDesignation: resolveAgentDesignation(agent.agentDesignation),
     compLevel: agent.compLevel,
     compLevelEffectiveAt: agent.compLevelEffectiveAt,
     profilePhotoPath: profile?.profilePhotoPath ?? agent.profilePhotoPath ?? null,
@@ -764,6 +767,7 @@ export function buildHierarchyTree(
       name: agent.name,
       role: agent.role,
       status: agent.status,
+      agentDesignation: resolveAgentDesignation(agent.agentDesignation),
       compLevel: agent.compLevel,
       compLevelEffectiveAt: agent.compLevelEffectiveAt,
       profilePhotoPath: profile?.profilePhotoPath ?? agent.profilePhotoPath ?? null,

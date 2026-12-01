@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createReferralInvite, toReferralInviteSummary, claimReferralInvite, type ReferralInviteRow } from "../../supabase/functions/_shared/portalReferralInvites";
-import { initializePortalAgentDesignation } from "../../supabase/functions/_shared/portalAgentDesignations";
+import { initializePortalAgentDesignation, loadAgentDesignations } from "../../supabase/functions/_shared/portalAgentDesignations";
 
 vi.mock("../../supabase/functions/_shared/onboarding.ts", () => ({ isValidReferrerUserId: vi.fn(), resolveReferrer: vi.fn() }));
 vi.mock("../../supabase/functions/_shared/hierarchyPartners.ts", () => ({ findPartnerLinkForUser: vi.fn() }));
@@ -60,5 +60,20 @@ describe("Stored referral designation", () => {
   it("fails setup if the assignment cannot be saved", async () => {
     const client = { from: () => ({ upsert: async () => ({ error: { message: "DB unavailable" } }) }) };
     await expect(initializePortalAgentDesignation(client as never, "recruit-1", "ibo")).rejects.toThrow("Unable to assign");
+  });
+
+  it("loads designations throughout a roster larger than the API row limit", async () => {
+    const ids = Array.from({ length: 1001 }, (_, index) => `agent-${index}`);
+    const queryByIds = vi.fn(async (_field: string, batch: string[]) => ({
+      data: batch.slice(0, 1000).map((id) => ({ user_id: id, designation: id === ids.at(-1) ? "ibo" : "loa" })),
+      error: null,
+    }));
+    const client = { from: () => ({ select: () => ({ in: queryByIds }) }) };
+
+    const designations = await loadAgentDesignations(client as never, ids);
+
+    expect(designations.size).toBe(ids.length);
+    expect(designations.get("agent-0")).toBe("loa");
+    expect(designations.get("agent-1000")).toBe("ibo");
   });
 });

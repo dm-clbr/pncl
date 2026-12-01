@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { HierarchyAssistDetailModal } from "@/components/admin/HierarchyAssistDetailModal";
 import { HierarchyCanvas } from "@/components/admin/HierarchyCanvas";
 import { HierarchyTree } from "@/components/admin/HierarchyTree";
-import type { AssistHierarchyNode } from "@/lib/admin-api";
+import type { AssistHierarchyNode, HierarchyMember, HierarchyNode } from "@/lib/admin-api";
 
 const TREE: AssistHierarchyNode[] = [{
   id: "raychel",
@@ -20,6 +20,33 @@ const TREE: AssistHierarchyNode[] = [{
     children: [],
   }],
 }];
+
+describe("full admin hierarchy designations", () => {
+  const ibo: HierarchyMember = {
+    id: "ibo", name: "Alex", agentDesignation: "ibo", compLevel: 85,
+    role: "agent", email: "", npn: null, status: null, compLevelEffectiveAt: null,
+    profilePhotoPath: null, profileUpdatedAt: null,
+  };
+  const loa: HierarchyMember = { ...ibo, id: "loa", name: "Bailey", agentDesignation: "loa", compLevel: 70 };
+  const tree: HierarchyNode[] = [{
+    ...ibo, id: "partners", name: "Alex & Bailey", isPartnerGroup: true,
+    agentDesignation: undefined, members: [ibo, loa], children: [{ ...loa, id: "solo", name: "Casey", children: [] }],
+  }];
+
+  it("shows the designation with each agent's tier in the chart", () => {
+    render(<HierarchyCanvas tree={tree} selectedNodeId={null} onSelectNode={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: /Alex & Bailey.*85% \(IBO\).*70% \(LOA\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Casey.*LOA · Tier 70%/ })).toBeInTheDocument();
+  });
+
+  it("shows the designation next to each partner's name in the tree", () => {
+    render(<HierarchyTree tree={tree} selectedNodeId={null} onSelectNode={vi.fn()} />);
+
+    expect(screen.getByText("Alex (IBO) & Bailey (LOA)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Casey.*LOA · Tier 70%/ })).toBeInTheDocument();
+  });
+});
 
 describe("restricted hierarchy view", () => {
   it("renders name and NPN on canvas nodes that open read-only details", () => {

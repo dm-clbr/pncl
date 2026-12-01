@@ -231,7 +231,10 @@ function HierarchyTile({
       </h3>
       {!fullNode.isPartnerGroup && (
         <>
-          <p className="admin-hierarchy-tile-npn">Tier {fullNode.compLevel ?? "—"}{fullNode.compLevel != null ? "%" : ""}</p>
+          <p className="admin-hierarchy-tile-npn">
+            {fullNode.agentDesignation && `${fullNode.agentDesignation.toUpperCase()} · `}
+            Tier {fullNode.compLevel ?? "—"}{fullNode.compLevel != null ? "%" : ""}
+          </p>
           {formatEffectiveDate(fullNode.compLevelEffectiveAt) && (
             <p className="admin-hierarchy-tile-effective">Effective {formatEffectiveDate(fullNode.compLevelEffectiveAt)}</p>
           )}
@@ -239,7 +242,10 @@ function HierarchyTile({
       )}
       {fullNode.isPartnerGroup && (
         <p className="admin-hierarchy-tile-npn">
-          {(fullNode.members ?? []).map((member) => member.compLevel != null ? `${member.compLevel}%` : "Not set").join(" · ")}
+          {(fullNode.members ?? []).map((member) => {
+            const tier = member.compLevel != null ? `${member.compLevel}%` : "Not set";
+            return member.agentDesignation ? `${tier} (${member.agentDesignation.toUpperCase()})` : tier;
+          }).join(" · ")}
         </p>
       )}
       {renderMetrics?.(node)}
