@@ -46,13 +46,12 @@ function HierarchyTreeNode({
   const hasChildren = node.children.length > 0;
   const expanded = expandedIds.has(node.id);
   const selected = selectedNodeId === node.id;
+  const fullNode = node as HierarchyNode;
   const label = assistView
     ? node.isPartnerGroup
       ? (node as AssistHierarchyNode).members?.map((member) => member.name).join(" & ") ?? "Business partners"
       : (node as AssistHierarchyNode).name
-    : node.isPartnerGroup
-      ? (node as HierarchyNode).name
-      : (node as HierarchyNode).name;
+    : fullNode.name;
 
   return (
     <li className="admin-tree-item">
@@ -117,7 +116,7 @@ function HierarchyTreeNode({
           {node.isPartnerGroup ? (
             <>
               <div className="admin-hierarchy-tile-avatars admin-tree-avatars">
-                {((node as HierarchyNode).members ?? []).map((member) => (
+                {(fullNode.members ?? []).map((member) => (
                   <AdminUserAvatar
                     key={member.id}
                     name={member.name}
@@ -128,19 +127,24 @@ function HierarchyTreeNode({
                   />
                 ))}
               </div>
-              <span className="admin-tree-name">{label}</span>
+              <span className="admin-tree-name">
+                {fullNode.members?.map((member) => member.agentDesignation
+                  ? `${member.name} (${member.agentDesignation.toUpperCase()})`
+                  : member.name).join(" & ") || label}
+              </span>
               <span className="admin-badge assist">Partners</span>
             </>
           ) : (
             <>
               <span className="admin-tree-name">{label}</span>
               <span className="admin-tree-meta">
-                Tier {(node as HierarchyNode).compLevel ?? "—"}{(node as HierarchyNode).compLevel != null ? "%" : ""}
-                {formatEffectiveDate((node as HierarchyNode).compLevelEffectiveAt)
-                  ? ` · effective ${formatEffectiveDate((node as HierarchyNode).compLevelEffectiveAt)}`
+                {fullNode.agentDesignation && `${fullNode.agentDesignation.toUpperCase()} · `}
+                Tier {fullNode.compLevel ?? "—"}{fullNode.compLevel != null ? "%" : ""}
+                {formatEffectiveDate(fullNode.compLevelEffectiveAt)
+                  ? ` · effective ${formatEffectiveDate(fullNode.compLevelEffectiveAt)}`
                   : ""}
               </span>
-              {(node as HierarchyNode).role === "admin" && <span className="admin-badge">Admin</span>}
+              {fullNode.role === "admin" && <span className="admin-badge">Admin</span>}
             </>
           )}
           {renderMetrics?.(node)}
