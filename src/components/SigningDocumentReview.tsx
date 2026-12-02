@@ -8,6 +8,8 @@ import { customPdfFieldType, type PdfFieldValues } from "../../supabase/function
 type InputAnnotation = { fieldName: string; fieldType: string; fieldValue?: string | boolean; alternativeText?: string; readOnly?: boolean; required?: boolean; checkBox?: boolean; rect: number[]; };
 type PageInput = InputAnnotation & { left: number; top: number; width: number; height: number };
 const EMPTY_VALUES: PdfFieldValues = {};
+const MAX_CANVAS_PIXELS = 4 * 1024 * 1024;
+const MAX_CANVAS_DIMENSION = 4096;
 type Signer = { name: string; email?: string; onNameChange: (value: string) => void; onEmailChange?: (value: string) => void };
 type FieldLocation = InputAnnotation & { page: number };
 type ReviewProps = {
@@ -84,18 +86,40 @@ export default function SigningDocumentReview({ url, sourceId, title, onReviewed
     let task: ReturnType<Awaited<ReturnType<PDFDocumentProxy["getPage"]>>["render"]> | undefined;
     setBusy(true);
     void pdf.getPage(page).then(async source => {
-      if (!active || !canvas.current) return;
+      const pageCanvas = canvas.current;
+      if (!active || !pageCanvas) return;
       const viewport = source.getViewport({ scale: width / source.getViewport({ scale: 1 }).width });
-      canvas.current.width = viewport.width; canvas.current.height = viewport.height;
-      const context = canvas.current.getContext("2d");
-      if (!context) throw new Error("Canvas unavailable");
       const annotations = source.getAnnotations ? await source.getAnnotations() : [];
       if (!active) return;
       const pageInputs = annotations.filter((annotation: InputAnnotation) => annotation.fieldName && (annotation.fieldType === "Tx" || annotation.checkBox)).map((annotation: InputAnnotation): PageInput => {
         const rect = viewport.convertToViewportRectangle(annotation.rect);
         return { ...annotation, left: Math.min(rect[0], rect[2]) / viewport.width, top: Math.min(rect[1], rect[3]) / viewport.height, width: Math.abs(rect[2] - rect[0]) / viewport.width, height: Math.abs(rect[3] - rect[1]) / viewport.height };
       });
-      task = source.render({ canvasContext: context, viewport, annotationMode: onValuesChange ? 0 : 1 });
+      const outputScale = Math.min(
+        window.devicePixelRatio || 1,
+        Math.sqrt(MAX_CANVAS_PIXELS / (viewport.width * viewport.height)),
+        MAX_CANVAS_DIMENSION / Math.max(viewport.width, viewport.height),
+      );
+      const backingWidth = Math.max(1, Math.floor(viewport.width * outputScale));
+      const backingHeight = Math.max(1, Math.floor(viewport.height * outputScale));
+      // Keep the display ratio independent of backing pixel rounding.
+      pageCanvas.style.aspectRatio = `${Math.max(1, Math.floor(viewport.width))} / ${Math.max(1, Math.floor(viewport.height))}`;
+      // Shrink first so switching aspect ratios cannot briefly exceed the cap.
+      if (backingWidth > pageCanvas.width) {
+        pageCanvas.height = backingHeight;
+        pageCanvas.width = backingWidth;
+      } else {
+        pageCanvas.width = backingWidth;
+        pageCanvas.height = backingHeight;
+      }
+      const context = pageCanvas.getContext("2d");
+      if (!context) throw new Error("Canvas unavailable");
+      task = source.render({
+        canvasContext: context,
+        viewport,
+        transform: [backingWidth / viewport.width, 0, 0, backingHeight / viewport.height, 0, 0],
+        annotationMode: onValuesChange ? 0 : 1,
+      });
       await task.promise;
       if (active) { setInputs(pageInputs); setBusy(false); }
     }).catch(error => {
