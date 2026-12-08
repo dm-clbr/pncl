@@ -10,6 +10,9 @@ export const BUSINESS_CARD_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 export const BUSINESS_CARD_PHOTO_WIDTH = 400;
 export const BUSINESS_CARD_PHOTO_HEIGHT = 500;
 
+const UPLOADED_AVATAR_PATH = /^avatar(?:-[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})?\.(?:jpe?g|png|webp)$/i;
+const SYNCED_AVATAR_PATH = /^mirror\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}(?:-[\da-f]{64})?\.(?:jpe?g|png|webp)$/i;
+
 interface AgentBusinessCardPhotoLoaderInput {
   userId: string;
   profilePhotoPath: string | null | undefined;
@@ -55,8 +58,8 @@ export function isOwnProfilePhotoPath(
   const normalizedPath = profilePhotoPath?.trim() ?? "";
   if (!normalizedUserId || !normalizedPath.startsWith(`${normalizedUserId}/`)) return false;
 
-  const fileName = normalizedPath.slice(normalizedUserId.length + 1);
-  return /^avatar\.(?:jpe?g|png|webp)$/i.test(fileName);
+  const relativePath = normalizedPath.slice(normalizedUserId.length + 1);
+  return UPLOADED_AVATAR_PATH.test(relativePath) || SYNCED_AVATAR_PATH.test(relativePath);
 }
 
 export async function convertProfilePhotoBlobToPng(blob: Blob): Promise<AgentBusinessCardPhoto> {

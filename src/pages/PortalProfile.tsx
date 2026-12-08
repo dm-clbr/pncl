@@ -169,8 +169,6 @@ export default function PortalProfile() {
   const [form, setForm] = useState<PortalProfileFormValues>(EMPTY_FORM);
   const [profileRow, setProfileRow] = useState<PortalProfile | null>(null);
   const [designationWithoutProfile, setDesignationWithoutProfile] = useState<AgentDesignation | null>(null);
-  const [photoPath, setPhotoPath] = useState<string | null>(null);
-  const [photoCacheBuster, setPhotoCacheBuster] = useState<string | null>(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [pendingPhotoFile, setPendingPhotoFile] = useState<File | null>(null);
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
@@ -357,8 +355,6 @@ export default function PortalProfile() {
         setProfileRow(profile);
         if (profile) {
           setForm(profileToFormValues(profile));
-          setPhotoPath(profile.profile_photo_path);
-          setPhotoCacheBuster(profile.updated_at);
         } else {
           setForm(getDefaultProfileValues(user));
           setDesignationWithoutProfile(null);
@@ -407,9 +403,11 @@ export default function PortalProfile() {
     clearCropImageSrc();
   };
 
+  const photoPath = profileRow?.profile_photo_path ?? null;
+  const photoUpdatedAt = profileRow?.updated_at;
   const savedPhotoUrl = useMemo(
-    () => getProfilePhotoUrl(photoPath, photoCacheBuster),
-    [photoPath, photoCacheBuster],
+    () => getProfilePhotoUrl(photoPath, photoUpdatedAt),
+    [photoPath, photoUpdatedAt],
   );
   const displayPhotoUrl = photoPreviewUrl ?? savedPhotoUrl;
   const initials = getProfileInitials(form.firstName, form.lastName);
@@ -500,8 +498,6 @@ export default function PortalProfile() {
       const profile = await savePortalProfile(user, submitted, pendingPhotoFile, photoPath,profileRow,synced?['first_name','last_name','phone_number','address_line1','address_city','address_state','address_zip','county','shirt_size','polo_shirt_size','hoodie_size','waist_size','shoe_size']:[]);
       setForm(profileToFormValues(profile));
       setProfileRow(profile);
-      setPhotoPath(profile.profile_photo_path);
-      setPhotoCacheBuster(profile.updated_at);
       setPendingPhotoFile(null);
       if (photoPreviewUrl?.startsWith("blob:")) {
         URL.revokeObjectURL(photoPreviewUrl);
@@ -556,7 +552,7 @@ export default function PortalProfile() {
   };
 
   useEffect(()=>{
-    const refresh=()=>{if(!user||dirty||submitting||pendingPhotoFile)return;void fetchPortalProfile(user.id).then(row=>{if(row){setProfileRow(row);setForm(profileToFormValues(row));setPhotoPath(row.profile_photo_path);setPhotoCacheBuster(row.updated_at);}});};
+    const refresh=()=>{if(!user||dirty||submitting||pendingPhotoFile)return;void fetchPortalProfile(user.id).then(row=>{if(row){setProfileRow(row);setForm(profileToFormValues(row));}});};
     window.addEventListener('profile-sync-updated',refresh);return()=>window.removeEventListener('profile-sync-updated',refresh);
   },[user,dirty,submitting,pendingPhotoFile]);
   const handleSignOut = async () => {
@@ -668,9 +664,9 @@ export default function PortalProfile() {
                   workEmailVerified={isEmailConfirmed(user)}
                   phoneNumber={profileRow?.phone_number}
                   npn={profileRow?.npn}
-                  profilePhotoPath={profileRow?.profile_photo_path}
+                  profilePhotoPath={photoPath}
                   profilePhotoUrl={savedPhotoUrl}
-                  profileUpdatedAt={profileRow?.updated_at}
+                  profileUpdatedAt={photoUpdatedAt}
                 />
 
                 <form

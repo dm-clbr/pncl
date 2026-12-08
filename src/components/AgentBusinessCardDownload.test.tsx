@@ -36,6 +36,8 @@ vi.mock("sonner", () => ({
 }));
 
 const PROFILE_PHOTO = { pngBytes: new Uint8Array([137, 80, 78, 71]) };
+const PROFILE_PHOTO_PATH = "agent-1/avatar-813065aa-5477-4801-81a3-3333acdf1eb7.jpg";
+const PROFILE_PHOTO_URL = `https://storage.example/${PROFILE_PHOTO_PATH}`;
 const PDF_FILE = new File(["pdf"], "avery-rivera-pncl-business-card.pdf", { type: "application/pdf" });
 
 describe("AgentBusinessCardDownload", () => {
@@ -71,7 +73,7 @@ describe("AgentBusinessCardDownload", () => {
     expect(screen.getByText(/home address and onboarding data stay private/i)).toBeInTheDocument();
   });
 
-  it("downloads the PDF when name, verified work email, and phone are complete", async () => {
+  it("uses the saved upload in the preview and downloaded PDF", async () => {
     render(
       <AgentBusinessCardDownload
         userId="agent-1"
@@ -81,22 +83,22 @@ describe("AgentBusinessCardDownload", () => {
         workEmailVerified
         phoneNumber="555-555-0100"
         npn="1234567890"
-        profilePhotoPath="agent-1/avatar.jpg"
-        profilePhotoUrl="https://storage.example/agent-1/avatar.jpg"
+        profilePhotoPath={PROFILE_PHOTO_PATH}
+        profilePhotoUrl={PROFILE_PHOTO_URL}
         profileUpdatedAt="2026-08-24T00:00:00.000Z"
       />,
     );
 
     vi.mocked(loadOwnProfilePhotoForBusinessCard).mockResolvedValueOnce(PROFILE_PHOTO);
 
-    expect(screen.getByRole("img", { name: "Profile portrait of Avery Rivera" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Profile portrait of Avery Rivera" })).toHaveAttribute("src", PROFILE_PHOTO_URL);
     expect(screen.getByLabelText("Business card preview for Avery Rivera")).toHaveTextContent("NPN1234567890");
 
     fireEvent.click(screen.getByRole("button", { name: "Download PDF business card for Avery Rivera" }));
 
     await waitFor(() => expect(loadOwnProfilePhotoForBusinessCard).toHaveBeenCalledWith({
       userId: "agent-1",
-      profilePhotoPath: "agent-1/avatar.jpg",
+      profilePhotoPath: PROFILE_PHOTO_PATH,
       profileUpdatedAt: "2026-08-24T00:00:00.000Z",
     }));
     await waitFor(() => expect(downloadAgentBusinessCardPdf).toHaveBeenCalledWith({
@@ -151,7 +153,9 @@ describe("AgentBusinessCardDownload", () => {
     })));
   });
 
-  it("shares the generated PDF file on devices that support file sharing", async () => {
+  it("shares the generated PDF with the saved upload on devices that support file sharing", async () => {
+    vi.mocked(loadOwnProfilePhotoForBusinessCard).mockResolvedValueOnce(PROFILE_PHOTO);
+
     render(
       <AgentBusinessCardDownload
         userId="agent-1"
@@ -160,13 +164,15 @@ describe("AgentBusinessCardDownload", () => {
         workEmail="avery.rivera@thepncl.com"
         workEmailVerified
         phoneNumber="555-555-0100"
+        profilePhotoPath={PROFILE_PHOTO_PATH}
+        profilePhotoUrl={PROFILE_PHOTO_URL}
       />,
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Share PDF business card for Avery Rivera" }));
 
     await waitFor(() => expect(createAgentBusinessCardPdfFile).toHaveBeenCalledWith(expect.objectContaining({
-      profilePhoto: null,
+      profilePhoto: PROFILE_PHOTO,
     })));
     expect(canShareAgentBusinessCardPdfFile).toHaveBeenCalledWith(PDF_FILE);
     expect(shareAgentBusinessCardPdfFile).toHaveBeenCalledWith(PDF_FILE);

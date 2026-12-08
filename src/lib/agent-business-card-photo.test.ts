@@ -5,9 +5,11 @@ import {
 } from "@/lib/agent-business-card-photo";
 import type { AgentBusinessCardPhoto } from "@/lib/agent-business-card-pdf";
 
+const PHOTO_ID = "813065aa-5477-4801-81a3-3333acdf1eb7";
+const PHOTO_HASH = "a".repeat(64);
 const PROFILE_INPUT = {
   userId: "agent-1",
-  profilePhotoPath: "agent-1/avatar.jpg",
+  profilePhotoPath: `agent-1/avatar-${PHOTO_ID}.jpg`,
   profileUpdatedAt: "2026-08-24T00:00:00.000Z",
 };
 const CONVERTED_PHOTO: AgentBusinessCardPhoto = {
@@ -26,7 +28,14 @@ describe("agent business-card profile photo", () => {
     expect(isOwnProfilePhotoPath("agent-1", "agent-1/avatar.jpg")).toBe(true);
     expect(isOwnProfilePhotoPath("agent-1", "agent-1/avatar.png")).toBe(true);
     expect(isOwnProfilePhotoPath("agent-1", "agent-1/avatar.webp")).toBe(true);
+    expect(isOwnProfilePhotoPath("agent-1", PROFILE_INPUT.profilePhotoPath)).toBe(true);
+    expect(isOwnProfilePhotoPath("agent-1", `agent-1/mirror/${PHOTO_ID}.webp`)).toBe(true);
+    expect(isOwnProfilePhotoPath("agent-1", `agent-1/mirror/${PHOTO_ID}-${PHOTO_HASH}.png`)).toBe(true);
     expect(isOwnProfilePhotoPath("agent-1", "agent-2/avatar.jpg")).toBe(false);
+    expect(isOwnProfilePhotoPath("agent-2", PROFILE_INPUT.profilePhotoPath)).toBe(false);
+    expect(isOwnProfilePhotoPath("agent-2", `agent-1/mirror/${PHOTO_ID}.webp`)).toBe(false);
+    expect(isOwnProfilePhotoPath("agent-1", "agent-1/avatar-other.jpg")).toBe(false);
+    expect(isOwnProfilePhotoPath("agent-1", `agent-1/mirror/${PHOTO_ID}.pdf`)).toBe(false);
     expect(isOwnProfilePhotoPath("agent-1", "agent-1/private/avatar.jpg")).toBe(false);
     expect(isOwnProfilePhotoPath("agent-1", "agent-1/../agent-2/avatar.jpg")).toBe(false);
   });
