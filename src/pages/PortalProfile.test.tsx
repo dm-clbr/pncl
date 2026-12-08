@@ -56,7 +56,8 @@ vi.mock("@/lib/portal-profile", async () => {
     fetchAgentDesignation: () => Promise.resolve("ibo"),
     fetchPortalProfile: () => fetchResult(),
     resolveCountyForZip: () => Promise.resolve("Ramsey"),
-    getProfilePhotoUrl: () => null,
+    getProfilePhotoUrl: (path?: string | null, updatedAt?: string) =>
+      path ? `https://storage.example/${path}?v=${encodeURIComponent(updatedAt ?? "")}` : null,
   };
 });
 
@@ -89,7 +90,6 @@ vi.mock("@/hooks/usePortalTodos", () => ({
 vi.mock("@/hooks/usePortalCarriers", () => ({ usePortalCarriers: () => ({ carriers: [] }) }));
 vi.mock("@/lib/portal-messages", () => ({ refreshPortalUser: () => Promise.resolve(null) }));
 
-vi.mock("@/components/AgentBusinessCardDownload", () => ({ default: () => <div /> }));
 vi.mock("@/components/PortalCarrierCredentials", () => ({ default: () => <div /> }));
 vi.mock("@/components/PortalLicensingSection", () => ({ default: () => <div /> }));
 vi.mock("@/components/PortalProfileDocumentsSection", () => ({ default: () => <div /> }));
@@ -150,6 +150,19 @@ describe("portal profile details tab", () => {
 
     release(profileRow);
     expect(await screen.findByLabelText(/^First name/)).toBeInTheDocument();
+  });
+
+  it("updates the business card portrait when the saved profile photo syncs", async () => {
+    renderProfile();
+    expect(await screen.findByLabelText("Branded initials placeholder for Porter Gerlach")).toBeInTheDocument();
+
+    const syncedPhotoPath = "agent-1/mirror/813065aa-5477-4801-81a3-3333acdf1eb7.webp";
+    const updatedAt = "2026-09-02T00:00:00.000Z";
+    fetchResult = () => Promise.resolve({ ...profileRow, profile_photo_path: syncedPhotoPath, updated_at: updatedAt });
+    fireEvent(window, new Event("profile-sync-updated"));
+
+    const portrait = await screen.findByRole("img", { name: "Profile portrait of Porter Gerlach" });
+    expect(portrait).toHaveAttribute("src", `https://storage.example/${syncedPhotoPath}?v=${encodeURIComponent(updatedAt)}`);
   });
 
   it("keeps the form and reports the failure when the profile cannot be loaded", async () => {
