@@ -470,8 +470,9 @@ export default function AdminUserDetail() {
               </div>
               <div className="admin-genesis-details-item">
                 <dt>Status</dt>
-                <dd>{agent.status?.replace(/_/g, " ") ?? "—"}</dd>
+                <dd>{agent.offboardedAt ? "Offboarded" : agent.status?.replace(/_/g, " ") ?? "—"}</dd>
               </div>
+              {agent.offboardedAt && profileField("Offboarded on", formatDateTime(agent.offboardedAt))}
               <div className="admin-genesis-details-item">
                 <dt>Agent designation</dt>
                 <dd>{resolveAgentDesignation(agent.agentDesignation ?? profile.portalProfile?.agentDesignation).toUpperCase()}</dd>
@@ -535,6 +536,7 @@ export default function AdminUserDetail() {
                     <dt>Google status</dt>
                     <dd>{googleStatusLabel(googleWorkspace.status)}</dd>
                   </div>
+                  {googleWorkspace.orgUnitPath && profileField("Organizational unit", googleWorkspace.orgUnitPath)}
                   {profileField("Last Google sign-in", formatDateTime(googleWorkspace.lastLoginTime))}
                   <div className="admin-genesis-details-item">
                     <dt>Recovery email</dt>

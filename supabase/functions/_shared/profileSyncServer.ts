@@ -274,6 +274,7 @@ export function createProfileSyncHandler(d:SyncDependencies){
       }
       const authorization=req.headers.get('Authorization')??'';if(!authorization.startsWith('Bearer '))throw new MirrorError('unauthorized',401);
       const {data,error}=await db.auth.getUser(authorization.slice(7));if(error||!data.user)throw new MirrorError('unauthorized',401);
+      if (system === 'pncl' && data.user.app_metadata?.offboarded_at) throw new MirrorError('account_unavailable', 403);
       const user=data.user.id;await available(user);
       if(Object.keys(body).some(k=>!['action','request','field','id','clock','name','mime','base64','label','query'].includes(k)))throw new MirrorError('invalid_request');
       if(body.action==='search_songs')return json(await searchSongs(user,body.query));

@@ -12,11 +12,13 @@ interface AdminUserRowActionsMenuProps {
   isSyncingRecovery: boolean;
   isUpdating: boolean;
   isDeleting: boolean;
+  isOffboarding: boolean;
   onEditEmail: (agent: AgentSummary) => void;
   onResendActivation: (agent: AgentSummary) => void;
   onSendGmailVerification: (agent: AgentSummary) => void;
   onSyncGoogleRecovery: (agent: AgentSummary) => void;
   onRoleChange: (agent: AgentSummary, role: PortalRole) => void;
+  onOffboard?: (agent: AgentSummary) => void;
   onDelete: (agent: AgentSummary) => void;
 }
 
@@ -29,11 +31,13 @@ export default function AdminUserRowActionsMenu({
   isSyncingRecovery,
   isUpdating,
   isDeleting,
+  isOffboarding,
   onEditEmail,
   onResendActivation,
   onSendGmailVerification,
   onSyncGoogleRecovery,
   onRoleChange,
+  onOffboard,
   onDelete,
 }: AdminUserRowActionsMenuProps) {
   const menuId = useId();
@@ -42,7 +46,7 @@ export default function AdminUserRowActionsMenu({
   const [open, setOpen] = useState(false);
   const [menuStyle, setMenuStyle] = useState<{ top: number; left: number; minWidth: number } | null>(null);
 
-  const busy = savingEmail || isResending || isSendingGmailVerification || isSyncingRecovery || isUpdating || isDeleting;
+  const busy = savingEmail || isResending || isSendingGmailVerification || isSyncingRecovery || isUpdating || isDeleting || isOffboarding;
   const canSendGmailVerification = Boolean(
     agent.onboardingId
       && agent.personalEmail
@@ -109,7 +113,7 @@ export default function AdminUserRowActionsMenu({
     icon: typeof Shield;
   }> = [];
 
-  if (!isSelf) {
+  if (!isSelf && !agent.offboardedAt) {
     if (agent.role !== "admin") {
       roleItems.push({ key: "admin", label: "Make admin", role: "admin", icon: Shield });
     }
@@ -152,7 +156,7 @@ export default function AdminUserRowActionsMenu({
         onClick={() => setOpen((current) => !current)}
       >
         <MoreHorizontal size={16} aria-hidden="true" />
-        {isDeleting ? "Deleting…" : isUpdating ? "Updating…" : isSyncingRecovery ? "Syncing…" : isSendingGmailVerification ? "Sending…" : isResending ? "Sending…" : "Actions"}
+        {isOffboarding ? "Offboarding…" : isDeleting ? "Deleting…" : isUpdating ? "Updating…" : isSyncingRecovery ? "Syncing…" : isSendingGmailVerification ? "Sending…" : isResending ? "Sending…" : "Actions"}
       </button>
 
       {/* Phone only (CSS): the sheet's scrim. Inside rootRef, so the outside
@@ -189,7 +193,7 @@ export default function AdminUserRowActionsMenu({
             Edit email
           </button>
 
-          {!agent.emailConfirmed && (
+          {!agent.offboardedAt && !agent.emailConfirmed && (
             <button
               type="button"
               className="admin-actions-menu-item"
@@ -254,6 +258,17 @@ export default function AdminUserRowActionsMenu({
           {!isSelf && (
             <>
               <div className="admin-actions-menu-divider" role="separator" aria-hidden="true" />
+              {onOffboard && agent.role === "agent" && (!agent.offboardedAt || !agent.googleWorkspaceOffboarded) && (
+                <button
+                  type="button"
+                  className="admin-actions-menu-item"
+                  role="menuitem"
+                  onClick={() => runAction(() => onOffboard(agent))}
+                >
+                  <UserMinus size={15} aria-hidden="true" />
+                  {agent.offboardedAt ? "Move Google account to Offboarded" : "Offboard agent"}
+                </button>
+              )}
               <button
                 type="button"
                 className="admin-actions-menu-item admin-actions-menu-item-danger"

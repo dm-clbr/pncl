@@ -70,6 +70,7 @@ export interface AgentSummary {
   referrerName: string | null;
   uplineNetwork: string | null;
   status: string | null;
+  offboardedAt?: string | null;
   emailConfirmed: boolean;
   genesisAccountCreatedAt: string | null;
   genesisAccountSkippedAt: string | null;
@@ -81,6 +82,7 @@ export interface AgentSummary {
   personalEmail: string | null;
   gmailVerificationEmailSentAt: string | null;
   googleWorkspaceStatus: GoogleWorkspaceStatus | null;
+  googleWorkspaceOffboarded?: boolean;
   googleSuspensionReason: string | null;
   createdAt: string;
   source: string | null;
@@ -394,6 +396,16 @@ export async function deleteUser(
   userId: string,
 ): Promise<{ userId: string; email: string; message: string }> {
   return adminFetch("admin-delete-user", accessToken, {
+    method: "POST",
+    body: JSON.stringify({ userId }),
+  });
+}
+
+export async function offboardAgent(
+  accessToken: string,
+  userId: string,
+): Promise<{ offboardedAt: string; googleMove: "moved" | "not_found" | "failed" }> {
+  return adminFetch("admin-offboard-agent", accessToken, {
     method: "POST",
     body: JSON.stringify({ userId }),
   });
@@ -1271,6 +1283,7 @@ export interface AdminUserDirectDepositSummary {
 
 export interface AdminUserGoogleWorkspaceSummary {
   status: GoogleWorkspaceStatus | "unknown";
+  orgUnitPath?: string | null;
   suspensionReason: string | null;
   recoveryEmail: string | null;
   recoveryPhone: string | null;

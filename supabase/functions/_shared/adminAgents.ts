@@ -5,11 +5,12 @@ import { resolveAgentDesignation, type AgentDesignation } from "./agentDesignati
 import { loadAgentDesignations } from "./portalAgentDesignations.ts";
 import type { SupabaseClient, User } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getEmailDomain } from "./onboarding.ts";
-import { getUserRole, type PortalRole } from "./adminAuth.ts";
+import { getPortalOffboardedAt, getUserRole, type PortalRole } from "./adminAuth.ts";
 import { decryptTemporaryPassword } from "./security.ts";
 import { loadCompLevelsByUserId } from "./portalReferralInvites.ts";
 import {
   listWorkspaceUsersByEmail,
+  OFFBOARDED_WORKSPACE_ORG_UNIT,
   resolveGoogleWorkspaceStatus,
   type GoogleWorkspaceStatus,
 } from "./googleWorkspace.ts";
@@ -103,6 +104,7 @@ export interface AgentSummary {
   referrerName: string | null;
   uplineNetwork: string | null;
   status: string | null;
+  offboardedAt?: string | null;
   emailConfirmed: boolean;
   genesisAccountCreatedAt: string | null;
   genesisAccountSkippedAt: string | null;
@@ -114,6 +116,7 @@ export interface AgentSummary {
   personalEmail: string | null;
   gmailVerificationEmailSentAt: string | null;
   googleWorkspaceStatus: GoogleWorkspaceStatus | null;
+  googleWorkspaceOffboarded?: boolean;
   googleSuspensionReason: string | null;
   createdAt: string;
   source: string | null;
@@ -491,6 +494,7 @@ export async function buildAgentSummaries(
       name: resolveDisplayName(user, onboarding?.legal_name, profile),
       role: getUserRole(user),
       compLevel: compLevelsByUserId.get(user.id) ?? null,
+      ...(includeSensitive ? { offboardedAt: getPortalOffboardedAt(user) } : {}),
       compLevelEffectiveAt: compLevelEffectiveDates.get(user.id) ?? null,
       npn: profile?.npn?.trim() || onboarding?.npn?.trim() || null,
       agentNumber: profile?.agent_number ?? null,
@@ -588,6 +592,7 @@ export async function buildAgentSummaryForUser(
     role: getUserRole(user),
     compLevel: compLevelsByUserId.get(user.id) ?? null,
     compLevelEffectiveAt: compLevelEffectiveDates.get(user.id) ?? null,
+    ...(includeSensitive ? { offboardedAt: getPortalOffboardedAt(user) } : {}),
     npn: profileRow?.npn?.trim() || onboarding?.npn?.trim() || null,
     agentNumber: profileRow?.agent_number ?? null,
     agentDesignation: resolveAgentDesignation(designations.get(user.id)),
@@ -630,6 +635,7 @@ export async function attachGoogleWorkspaceStatusToAgents(
       return {
         ...agent,
         googleWorkspaceStatus: resolved.status,
+        googleWorkspaceOffboarded: directory.get(email)?.orgUnitPath === OFFBOARDED_WORKSPACE_ORG_UNIT,
         googleSuspensionReason: resolved.suspensionReason,
       };
     });

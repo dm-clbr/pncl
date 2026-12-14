@@ -217,6 +217,7 @@ serve(async (req) => {
 
     let googleWorkspace: {
       status: string;
+      orgUnitPath?: string | null;
       suspensionReason: string | null;
       recoveryEmail: string | null;
       recoveryPhone: string | null;
@@ -237,6 +238,7 @@ serve(async (req) => {
           agent.googleSuspensionReason = resolved.suspensionReason;
           googleWorkspace = {
             status: resolved.status,
+            orgUnitPath: googleUser.orgUnitPath,
             suspensionReason: resolved.suspensionReason,
             recoveryEmail: googleUser.recoveryEmail,
             recoveryPhone: googleUser.recoveryPhone,
