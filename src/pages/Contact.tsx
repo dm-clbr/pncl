@@ -12,7 +12,7 @@ export default function Contact() {
   useEffect(() => {
     document.title = "Contact Us | PNCL";
     const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute("content", "Get in touch with the PNCL team. Agent inquiries, client questions, and partnership opportunities. Offices in New Jersey and Indiana.");
+    if (meta) meta.setAttribute("content", "Get in touch with the PNCL team. Agent inquiries, client questions, and partnership opportunities. Headquartered in American Fork, Utah.");
     window.scrollTo(0, 0);
     trackPageView('contact');
   }, []);
@@ -76,12 +76,8 @@ export default function Contact() {
             <span className="contact-info-value">9am – 5pm EST</span>
           </div>
           <div className="contact-info-block">
-            <div className="contact-info-label">NJ Headquarters</div>
-            <span className="contact-info-value">209 Philadelphia Ave, Egg Harbor City, NJ 08215</span>
-          </div>
-          <div className="contact-info-block">
-            <div className="contact-info-label">IN Headquarters</div>
-            <span className="contact-info-value">9245 Calumet Ave Suite 201, Munster, IN 46321</span>
+            <div className="contact-info-label">Headquarters</div>
+            <span className="contact-info-value">1261 S 820 E, Suite 300, American Fork, UT 84003</span>
           </div>
           <div className="contact-info-block">
             <div className="contact-info-label">Social</div>
