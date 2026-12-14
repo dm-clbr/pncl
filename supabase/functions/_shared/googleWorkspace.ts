@@ -8,6 +8,7 @@ async function googleFetch(input: string, init?: RequestInit): Promise<Response>
 }
 
 const DIRECTORY_USER_SCOPE = "https://www.googleapis.com/auth/admin.directory.user";
+export const OFFBOARDED_WORKSPACE_ORG_UNIT = "/Offboarded";
 
 let cachedToken: { value: string; expiresAt: number } | null = null;
 
@@ -387,6 +388,7 @@ function mapGoogleDirectoryUser(user: Record<string, unknown>): WorkspaceUserDet
   return {
     id,
     primaryEmail,
+    orgUnitPath: typeof user.orgUnitPath === "string" ? user.orgUnitPath : null,
     suspended: Boolean(user.suspended),
     suspensionReason: typeof user.suspensionReason === "string" ? user.suspensionReason : null,
     lastLoginTime: typeof user.lastLoginTime === "string" ? user.lastLoginTime : null,
@@ -472,6 +474,9 @@ export async function waitForWorkspaceMailboxReady(email: string): Promise<void>
 
 export interface WorkspaceUserDetails {
   isMailboxSetup?: boolean;
+  isAdmin?: boolean;
+  isDelegatedAdmin?: boolean;
+  orgUnitPath?: string | null;
   id: string;
   primaryEmail: string;
   suspended: boolean;
@@ -508,6 +513,9 @@ function parsePrimaryMobilePhone(user: Record<string, unknown>): string | null {
 function mapWorkspaceUserDetails(user: Record<string, unknown>): WorkspaceUserDetails {
   return {
     isMailboxSetup: user.isMailboxSetup === true,
+    isAdmin: user.isAdmin === true,
+    isDelegatedAdmin: user.isDelegatedAdmin === true,
+    orgUnitPath: typeof user.orgUnitPath === "string" ? user.orgUnitPath : null,
     id: user.id as string,
     primaryEmail: user.primaryEmail as string,
     suspended: Boolean(user.suspended),
@@ -535,6 +543,35 @@ export async function getWorkspaceUser(userKey: string): Promise<WorkspaceUserDe
 
   const user = await response.json();
   return mapWorkspaceUserDetails(user as Record<string, unknown>);
+}
+
+export async function moveWorkspaceUserToOffboarded(email: string): Promise<"moved" | "not_found"> {
+  const workEmail = email.trim().toLowerCase();
+  const workspaceUser = await getWorkspaceUser(workEmail);
+  if (!workspaceUser) return "not_found";
+
+  // Directory GET also accepts aliases. Only move the matching primary account.
+  if (!workspaceUser.id || workspaceUser.primaryEmail?.toLowerCase() !== workEmail
+    || workspaceUser.isAdmin || workspaceUser.isDelegatedAdmin) {
+    throw new Error("Google Workspace account could not be verified as the agent's primary account");
+  }
+  if (workspaceUser.orgUnitPath === OFFBOARDED_WORKSPACE_ORG_UNIT) return "moved";
+
+  const token = await getAccessToken();
+  const url = `https://admin.googleapis.com/admin/directory/v1/users/${encodeURIComponent(workspaceUser.id)}`;
+  const response = await googleFetch(url, {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ orgUnitPath: OFFBOARDED_WORKSPACE_ORG_UNIT }),
+  });
+
+  if (!response.ok) throw new Error(`Google Workspace org unit update failed (${response.status})`);
+
+  const moved = await response.json();
+  if (moved.id !== workspaceUser.id || moved.orgUnitPath !== OFFBOARDED_WORKSPACE_ORG_UNIT) {
+    throw new Error("Google Workspace org unit update could not be confirmed");
+  }
+  return "moved";
 }
 
 export interface UpdateWorkspaceUserRecoveryInput {

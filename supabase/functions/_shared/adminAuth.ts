@@ -13,12 +13,23 @@ export type { PortalRole } from "./adminRoles.ts";
 
 const ALLOWED_EMAIL_DOMAIN = getEmailDomain();
 
+interface PortalAuthContext {
+  user: User;
+  adminClient: SupabaseClient;
+  userClient: SupabaseClient;
+}
+
 export function getUserRole(user: User): PortalRole {
   const role = user.app_metadata?.role;
   if (role === "admin") return "admin";
   if (role === "genesis_admin") return "genesis_admin";
   if (role === "admin_assist") return "admin_assist";
   return "agent";
+}
+
+export function getPortalOffboardedAt(user: User): string | null {
+  const value = user.app_metadata?.offboarded_at;
+  return typeof value === "string" ? value : null;
 }
 
 export function isAdminUser(user: User): boolean {
@@ -39,7 +50,7 @@ export function hasAdminConsoleAccess(user: User): boolean {
 
 export async function requirePortalUser(
   req: Request,
-): Promise<{ user: User; adminClient: SupabaseClient }> {
+): Promise<PortalAuthContext> {
   const authHeader = req.headers.get("Authorization");
   if (!authHeader) {
     throw new AdminAuthError("Missing authorization", 401, "unauthorized");
@@ -62,6 +73,10 @@ export async function requirePortalUser(
     throw new AdminAuthError("Unauthorized", 401, "unauthorized");
   }
 
+  if (getPortalOffboardedAt(user)) {
+    throw new AdminAuthError("This portal account has been offboarded.", 403, "account_offboarded");
+  }
+
   const email = user.email.toLowerCase();
   if (!email.endsWith(`@${ALLOWED_EMAIL_DOMAIN}`)) {
     throw new AdminAuthError(
@@ -79,17 +94,17 @@ export async function requirePortalUser(
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  return { user, adminClient };
+  return { user, adminClient, userClient };
 }
 
-export async function requireAdmin(req: Request): Promise<{ user: User; adminClient: SupabaseClient }> {
-  const { user, adminClient } = await requirePortalUser(req);
+export async function requireAdmin(req: Request): Promise<PortalAuthContext> {
+  const context = await requirePortalUser(req);
 
-  if (!isFullAdminRole(getUserRole(user))) {
+  if (!isFullAdminRole(getUserRole(context.user))) {
     throw new AdminAuthError("Admin access required", 403, "forbidden");
   }
 
-  return { user, adminClient };
+  return context;
 }
 
 export async function requireStateAvailabilityAdmin(

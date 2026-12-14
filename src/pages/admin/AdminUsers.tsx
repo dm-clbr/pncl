@@ -14,6 +14,7 @@ import {
   deleteUser,
   downloadAgentsCsv,
   formatAgentNumber,
+  offboardAgent,
   resendActivationEmail,
   sendGmailVerificationEmail,
   updateUserCompLevel,
@@ -28,11 +29,12 @@ import { AdminCompLevelSelect } from "@/components/admin/AdminCompLevelSelect";
 import { AdminUserAvatar } from "@/components/admin/AdminUserAvatar";
 import { useAdminAgents } from "@/hooks/useAdminAgents";
 import { trackPageView } from "@/lib/analytics";
-import { formatRoleLabel, isAdminAssist, type PortalRole } from "@/lib/roles";
+import { formatRoleLabel, isAdmin, isAdminAssist, type PortalRole } from "@/lib/roles";
 import { matchesAdminAgentSearch } from "@/lib/admin-agent-search";
 import { toast } from "sonner";
 
 function statusLabel(agent: AgentSummary): string {
+  if (agent.offboardedAt) return "Offboarded";
   if (!agent.hasOnboardingRecord && !agent.emailConfirmed) return "Pending activation";
   if (!agent.hasOnboardingRecord) return "Manual account";
   if (!agent.emailConfirmed) return "Pending activation";
@@ -108,6 +110,7 @@ export default function AdminUsers() {
   const [query, setQuery] = useState("");
   const [googleFilter, setGoogleFilter] = useState<GoogleStatusFilter>("all");
   const [flagFilter, setFlagFilter] = useState<FlagFilter>("all");
+  const [accountFilter, setAccountFilter] = useState("all");
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [resendingId, setResendingId] = useState<string | null>(null);
   const [sendingGmailVerificationId, setSendingGmailVerificationId] = useState<string | null>(null);
@@ -115,6 +118,7 @@ export default function AdminUsers() {
   const [previewingRecoverySync, setPreviewingRecoverySync] = useState(false);
   const [syncingAllRecovery, setSyncingAllRecovery] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [offboardingId, setOffboardingId] = useState<string | null>(null);
   const [emailEditAgent, setEmailEditAgent] = useState<AgentSummary | null>(null);
   const [emailDraft, setEmailDraft] = useState("");
   const [savingEmail, setSavingEmail] = useState(false);
@@ -143,11 +147,13 @@ export default function AdminUsers() {
 
   const filteredAgents = useMemo(() => {
     return agents.filter((agent) => {
+      if (accountFilter === "offboarded" && !agent.offboardedAt) return false;
+      if (accountFilter === "current" && agent.offboardedAt) return false;
       if (!matchesGoogleStatusFilter(agent, googleFilter)) return false;
       if (flagFilter !== "all" && !agent.flags?.[flagFilter]) return false;
       return matchesAdminAgentSearch(agent, query);
     });
-  }, [agents, query, googleFilter, flagFilter]);
+  }, [agents, query, googleFilter, flagFilter, accountFilter]);
 
   const flagCounts = useMemo(() => {
     const counts = {} as Record<keyof AgentFlags, number>;
@@ -347,6 +353,32 @@ export default function AdminUsers() {
     }
   };
 
+  const handleOffboardAgent = async (agent: AgentSummary) => {
+    const token = session?.access_token;
+    if (!token || !isAdmin(user) || offboardingId) return;
+    const message = agent.offboardedAt
+      ? `Move ${agent.email} to Offboarded in Google Workspace?`
+      : `Offboard ${agent.name} (${agent.email})? This ends their PNCL portal access, keeps their account records available to admins, and moves their Google Workspace account to Offboarded.`;
+    if (!window.confirm(message)) return;
+
+    setOffboardingId(agent.id);
+    try {
+      const { offboardedAt, googleMove } = await offboardAgent(token, agent.id);
+      patchAgent(agent.id, { offboardedAt, googleWorkspaceOffboarded: googleMove === "moved" });
+      if (googleMove === "moved") {
+        toast.success(`${agent.name}'s Google Workspace account is in Offboarded. PNCL portal access is revoked.`);
+      } else if (googleMove === "not_found") {
+        toast.warning(`PNCL portal access is revoked. No Google Workspace account was found for ${agent.email}.`);
+      } else {
+        toast.warning("PNCL portal access is revoked. Use Actions → Move Google account to Offboarded to retry the Google Workspace move.");
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Unable to offboard agent");
+    } finally {
+      setOffboardingId(null);
+    }
+  };
+
   const handleDeleteUser = async (agent: AgentSummary) => {
     const token = session?.access_token;
     if (!token) return;
@@ -407,6 +439,15 @@ export default function AdminUsers() {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Name, email, NPN, upline, or writing number"
           />
+        </label>
+
+        <label className="admin-field">
+          <span>Account status</span>
+          <select value={accountFilter} onChange={(event) => setAccountFilter(event.target.value)}>
+            <option value="all">All users</option>
+            <option value="current">Current users</option>
+            <option value="offboarded">Offboarded</option>
+          </select>
         </label>
 
         <label className="admin-field">
@@ -547,7 +588,7 @@ export default function AdminUsers() {
                       </td>
                     )}
                     <td data-label="Status">
-                      <span className={`admin-status${agent.emailConfirmed ? " active" : ""}`}>
+                      <span className={`admin-status${agent.offboardedAt ? " skipped" : agent.emailConfirmed ? " active" : ""}`}>
                         {statusLabel(agent)}
                       </span>
                     </td>
@@ -558,6 +599,9 @@ export default function AdminUsers() {
                       >
                         {googleStatusLabel(agent.googleWorkspaceStatus)}
                       </span>
+                      {agent.googleWorkspaceOffboarded && (
+                        <div className="admin-user-subtext">Offboarded org unit</div>
+                      )}
                     </td>
                     <td data-label="Role">
                       <span className={roleBadgeClass(agent.role)}>
@@ -575,11 +619,13 @@ export default function AdminUsers() {
                           isSyncingRecovery={isSyncingRecovery}
                           isUpdating={isUpdating}
                           isDeleting={isDeleting}
+                          isOffboarding={offboardingId === agent.id}
                           onEditEmail={openEmailEditor}
                           onResendActivation={handleResendActivation}
                           onSendGmailVerification={handleSendGmailVerification}
                           onSyncGoogleRecovery={handleSyncGoogleRecovery}
                           onRoleChange={handleRoleSelect}
+                          onOffboard={isAdmin(user) ? handleOffboardAgent : undefined}
                           onDelete={handleDeleteUser}
                         />
                       </td>

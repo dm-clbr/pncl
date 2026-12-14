@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { getPortalOffboardedAt } from "../_shared/adminAuth.ts";
 import { errorResponse, handleCors, jsonResponse } from "../_shared/cors.ts";
 import { logOnboarding } from "../_shared/logger.ts";
 import { getServiceClient } from "../_shared/onboarding.ts";
@@ -35,6 +36,10 @@ serve(async (req) => {
     const { data: { user }, error: userError } = await userClient.auth.getUser();
     if (userError || !user?.email) {
       return errorResponse("Unauthorized", 401, "unauthorized");
+    }
+
+    if (getPortalOffboardedAt(user)) {
+      return errorResponse("This portal account has been offboarded.", 403, "account_offboarded");
     }
 
     const email = user.email.toLowerCase();

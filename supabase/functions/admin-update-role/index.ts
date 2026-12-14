@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
-import { AdminAuthError, getUserRole, requireAdmin, type PortalRole } from "../_shared/adminAuth.ts";
+import { AdminAuthError, getPortalOffboardedAt, getUserRole, requireAdmin, type PortalRole } from "../_shared/adminAuth.ts";
 import { countAdmins } from "../_shared/adminAgents.ts";
 import { errorResponse, handleCors, jsonResponse } from "../_shared/cors.ts";
 import { logOnboarding } from "../_shared/logger.ts";
@@ -59,6 +59,10 @@ serve(async (req) => {
     const { data: targetData, error: targetError } = await adminClient.auth.admin.getUserById(payload.userId);
     if (targetError || !targetData.user) {
       return errorResponse("User not found", 404, "not_found");
+    }
+
+    if (getPortalOffboardedAt(targetData.user)) {
+      return errorResponse("This portal account has been offboarded.", 409, "account_offboarded");
     }
 
     const currentRole = getUserRole(targetData.user);
