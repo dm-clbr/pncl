@@ -9,6 +9,22 @@ describe('LeadSpply export',()=>{
   expect(r).not.toHaveProperty('ssn_encrypted');expect(r).not.toHaveProperty('temporary_password_encrypted');expect(r).not.toHaveProperty('app_metadata');
  });
  it('resolves metadata ahead of later duplicate records',()=>expect(buildLeadSpplyExport([user],[],[...onboarding,{...onboarding[0],id:'o2',created_at:'2026-10-02',referrer_user_id:'wrong'}],[])[0].parent_id).toBe('parent'));
+ it('requires a completed, ready enrollment bound to the current user and work email',()=>{
+  const complete={...onboarding[0],enrollment_status:'ready',onboarding_completed_at:'2026-10-02'};
+  const exported=(row={},metadata={})=>buildLeadSpplyExport(
+    [{...user,app_metadata:{...user.app_metadata,enrollment_version:3,enrollment_ready:true,...metadata}}],
+    [],[{...complete,...row}],[],Date.parse('2026-12-01'))[0];
+  expect(exported().onboarding_completed).toBe(true);
+  expect(exported({status:'credentials_viewed'}).onboarding_completed).toBe(true);
+  expect(exported()).not.toHaveProperty('onboarding_completed_at');
+  for (const row of [{status:'manual'},{status:'failed'},{released_at:'2026-11-01'},
+    {supabase_user_id:null},{workspace_email:'other@thepncl.com'},{enrollment_status:'awaiting_google_sign_in'},
+    {onboarding_completed_at:null},{onboarding_completed_at:'2027-01-01'},{first_name:null}]) {
+    expect(exported(row).onboarding_completed).toBe(false);
+  }
+  expect(exported({},{onboarding_id:'other'}).onboarding_completed).toBe(false);
+  expect(exported({},{enrollment_ready:false}).onboarding_completed).toBe(false);
+ });
  it('falls back to workspace email for legacy records',()=>expect(buildLeadSpplyExport([{id:'legacy',email:user.email}],[],onboarding,[])[0].parent_id).toBe('parent'));
  it('ignores released and failed enrollments',()=>expect(buildLeadSpplyExport([user],[],[{...onboarding[0],released_at:'2026-10-02'},{...onboarding[0],id:'bad',status:'failed'}],[])[0].parent_id).toBeNull());
  it('includes PNCL users without portal profile instead of omitting an upline',()=>expect(buildLeadSpplyExport([user],[],onboarding,[])[0]).toMatchObject({id:'u1',comp_level:null,agent_number:null}));

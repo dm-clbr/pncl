@@ -94,6 +94,10 @@ it("loads under StrictMode and offers native setup without external signup or au
   expect(screen.getByLabelText(/First\ name\s*\*?$/)).toBeInTheDocument();
   expect(screen.getByText("Create account with my Hub email")).toBeDisabled();
   expect(screen.queryByLabelText("Login email")).toBeNull();
+  expect(screen.getByText(/completed PNCL onboarding and your active license/)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Account type"), { target: { value: "setter" } });
+  expect(screen.getByText(/Your agent will need to approve/)).toBeInTheDocument();
+  expect(screen.queryByText(/completed PNCL onboarding and your active license/)).toBeNull();
 });
 it("verifies first, requires explicit email consent, and clears credentials", async () => {
   api.mockImplementation(async (_t, b) =>
@@ -195,7 +199,7 @@ it("remounts and discards old credentials and late responses after a Hub identit
   expect(screen.queryByText(/existing LeadSpply account is verified/))
     .toBeNull();
 });
-it("requires phone verification, matching passwords and agreements for native registration", async () => {
+it.each([true,false])("requires phone verification, matching passwords and agreements and shows server approval %s", async (approved) => {
   api.mockImplementation(async (_t, b) =>
     b.action === "phone_start"
       ? { phoneSent: true }
@@ -204,6 +208,8 @@ it("requires phone verification, matching passwords and agreements for native re
       : b.action === "register"
       ? {
         ...linked,
+        approved,
+        ready: approved,
         emailMatches: true,
         account: { id: "ls-1", email: auth.email },
       }
@@ -253,7 +259,7 @@ it("requires phone verification, matching passwords and agreements for native re
   fireEvent.click(
     screen.getByRole("button", { name: "Create account with my Hub email" }),
   );
-  await screen.findByText(/account has been created and linked/);
+  await screen.findByText(approved ? /account has been created, linked and approved/ : /account has been created and linked. Approval is pending/);
   const body = api.mock.calls.find((c) => c[1].action === "register")?.[1];
   expect(body.expectedEmail).toBe(auth.email);
   expect(body.registration).not.toHaveProperty("email");

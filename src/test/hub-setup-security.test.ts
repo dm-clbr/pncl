@@ -69,6 +69,8 @@ it("rejects user-selected identity, destination, return URL and privilege metada
     const b of [
       { action: "pay", email: "victim@thepncl.com" },
       { action: "status", pnclUserId: ls },
+      { action: "register", expectedEmail: source.email, registration: signup, onboarding_completed: true },
+      { action: "register", expectedEmail: source.email, registration: { ...signup, verified_states: ["UT"] } },
       { action: "pay", returnTo: "https://evil.test" },
       {
         action: "register",

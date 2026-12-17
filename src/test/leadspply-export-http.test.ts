@@ -22,7 +22,10 @@ describe('PNCL server-only export',()=>{
  it('rejects mutation requests',async()=>expect((await load({PNCL_INTEGRATION_KEY:'fixture-key'})(new Request('https://source/export',{method:'POST'}))).status).toBe(405));
  it('returns a v2 allowlisted snapshot with authoritative partner pairs',async()=>{
   const db={auth:{admin:{listUsers:async()=>({data:{users:[{id:'a',email:'a@thepncl.com'},{id:'b',email:'b@thepncl.com'}]},error:null})}},
-    from:(table:string)=>{const chain={select:()=>chain,order:()=>chain,range:async()=>({data:table==='hierarchy_partner_links'?[{id:'row',user_id_a:'b',user_id_b:'a',created_by_admin_id:'private'}]:[],error:null})};return chain;}};
+    from:(table:string)=>{const chain={select:(columns:string)=>{
+      if (table==='onboarding_records') expect(columns.split(',')).toEqual(expect.arrayContaining(['enrollment_status','onboarding_completed_at']));
+      return chain;
+    },order:()=>chain,range:()=>chain,returns:async()=>({data:table==='hierarchy_partner_links'?[{id:'row',user_id_a:'b',user_id_b:'a',created_by_admin_id:'private'}]:[],error:null})};return chain;}};
   const response=await load({PNCL_INTEGRATION_KEY:'fixture-key'},db)(new Request('https://source/export',{headers:{'X-PNCL-Integration-Key':'fixture-key'}}));
   expect(response.status).toBe(200);
   const body=await response.json();expect(body.version).toBe(2);expect(body.reps).toHaveLength(2);

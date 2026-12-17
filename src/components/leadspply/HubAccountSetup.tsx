@@ -100,7 +100,9 @@ export default function HubAccountSetup(
         }
         if (body.action === "register") {
           setMessage(
-            "Your account has been created and linked. Any required approval is still pending.",
+            result.approved
+              ? "Your account has been created, linked and approved."
+              : "Your account has been created and linked. Approval is pending.",
           );
         }
         if (body.action === "verify") {

@@ -21,7 +21,9 @@ Deno.serve(async req => {
     async function allRows(table: string, columns: string) {
       const rows: Record<string, unknown>[] = [];
       for (let from = 0; ; from += 500) {
-        const { data, error } = await db.from(table).select(columns).order(['onboarding_records', 'portal_profile_comp_level_history', 'hierarchy_partner_links'].includes(table) ? 'id' : 'user_id').range(from, from + 499);
+        const { data, error } = await db.from(table).select(columns)
+          .order(['onboarding_records', 'portal_profile_comp_level_history', 'hierarchy_partner_links'].includes(table) ? 'id' : 'user_id')
+          .range(from, from + 499).returns<Record<string, unknown>[]>();
         if (error) throw error;
         rows.push(...data);
         if (data.length < 500) break;
@@ -30,7 +32,7 @@ Deno.serve(async req => {
     }
     const [profiles, onboarding, history, partnerLinks] = await Promise.all([
       allRows('portal_profiles','user_id,first_name,last_name,npn,agent_number,comp_level'),
-      allRows('onboarding_records','id,supabase_user_id,referrer_user_id,personal_email,workspace_email,first_name,last_name,npn,status,released_at,created_at'),
+      allRows('onboarding_records','id,supabase_user_id,referrer_user_id,personal_email,workspace_email,first_name,last_name,npn,status,enrollment_status,onboarding_completed_at,released_at,created_at'),
       allRows('portal_profile_comp_level_history','id,user_id,comp_level,effective_at,created_at'),
       allRows('hierarchy_partner_links','id,user_id_a,user_id_b'),
     ]);

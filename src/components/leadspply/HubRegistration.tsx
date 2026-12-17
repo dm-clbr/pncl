@@ -52,7 +52,10 @@ export default function HubRegistration({ email, busy, cooldown = false, run }: 
         <legend>Create your LeadSpply account</legend>
         <p>
           Your login email will be{" "}
-          <strong>{email}</strong>. Account approval is still required.
+          <strong>{email}</strong>.{" "}
+          {r.kind === "rep"
+            ? "We’ll review your account manually unless we can confirm both your completed PNCL onboarding and your active license."
+            : "Your agent will need to approve your account."}
         </p>
         <Field id="signup-kind" label="Account type">
           <select
