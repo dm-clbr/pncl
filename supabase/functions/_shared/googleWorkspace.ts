@@ -388,6 +388,7 @@ function mapGoogleDirectoryUser(user: Record<string, unknown>): WorkspaceUserDet
   return {
     id,
     primaryEmail,
+    archived: user.archived === true,
     orgUnitPath: typeof user.orgUnitPath === "string" ? user.orgUnitPath : null,
     suspended: Boolean(user.suspended),
     suspensionReason: typeof user.suspensionReason === "string" ? user.suspensionReason : null,
@@ -432,7 +433,7 @@ export async function listWorkspaceUsersByEmail(): Promise<Map<string, Workspace
   return byEmail;
 }
 
-export type GoogleWorkspaceStatus = "active" | "suspended" | "auto_suspended" | "not_found";
+export type GoogleWorkspaceStatus = "active" | "archived" | "suspended" | "auto_suspended" | "not_found";
 
 export function resolveGoogleWorkspaceStatus(
   googleUser: WorkspaceUserDetails | undefined,
@@ -440,6 +441,7 @@ export function resolveGoogleWorkspaceStatus(
   if (!googleUser) {
     return { status: "not_found", suspensionReason: null };
   }
+  if (googleUser.archived) return { status: "archived", suspensionReason: null };
   if (!googleUser.suspended) {
     return { status: "active", suspensionReason: null };
   }
@@ -474,6 +476,7 @@ export async function waitForWorkspaceMailboxReady(email: string): Promise<void>
 
 export interface WorkspaceUserDetails {
   isMailboxSetup?: boolean;
+  archived?: boolean;
   isAdmin?: boolean;
   isDelegatedAdmin?: boolean;
   orgUnitPath?: string | null;
@@ -513,6 +516,7 @@ function parsePrimaryMobilePhone(user: Record<string, unknown>): string | null {
 function mapWorkspaceUserDetails(user: Record<string, unknown>): WorkspaceUserDetails {
   return {
     isMailboxSetup: user.isMailboxSetup === true,
+    archived: user.archived === true,
     isAdmin: user.isAdmin === true,
     isDelegatedAdmin: user.isDelegatedAdmin === true,
     orgUnitPath: typeof user.orgUnitPath === "string" ? user.orgUnitPath : null,
@@ -545,33 +549,51 @@ export async function getWorkspaceUser(userKey: string): Promise<WorkspaceUserDe
   return mapWorkspaceUserDetails(user as Record<string, unknown>);
 }
 
-export async function moveWorkspaceUserToOffboarded(email: string): Promise<"moved" | "not_found"> {
+export async function archiveWorkspaceUser(email: string): Promise<"archived" | "not_found"> {
   const workEmail = email.trim().toLowerCase();
+  if (!workEmail.endsWith(`@${getEmailDomain()}`)) throw new Error("Unexpected Workspace email domain");
   const workspaceUser = await getWorkspaceUser(workEmail);
   if (!workspaceUser) return "not_found";
 
-  // Directory GET also accepts aliases. Only move the matching primary account.
+  // Directory GET also accepts aliases. Only archive the matching primary account.
   if (!workspaceUser.id || workspaceUser.primaryEmail?.toLowerCase() !== workEmail
     || workspaceUser.isAdmin || workspaceUser.isDelegatedAdmin) {
     throw new Error("Google Workspace account could not be verified as the agent's primary account");
   }
-  if (workspaceUser.orgUnitPath === OFFBOARDED_WORKSPACE_ORG_UNIT) return "moved";
+  const needsMove = workspaceUser.orgUnitPath !== OFFBOARDED_WORKSPACE_ORG_UNIT;
+  if (!needsMove && workspaceUser.archived) return "archived";
+  // Directory does not report license SKUs. Avoid adding an archive charge to
+  // a potentially free Cloud Identity account without a provisioned mailbox.
+  if (!workspaceUser.archived && !workspaceUser.isMailboxSetup) {
+    throw new Error("Workspace license needs review: no provisioned mailbox");
+  }
 
+  // Google exchanges the active license for an Archived User license. Never
+  // remove a license directly or delete the account if archiving is unavailable.
   const token = await getAccessToken();
   const url = `https://admin.googleapis.com/admin/directory/v1/users/${encodeURIComponent(workspaceUser.id)}`;
   const response = await googleFetch(url, {
     method: "PUT",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ orgUnitPath: OFFBOARDED_WORKSPACE_ORG_UNIT }),
+    body: JSON.stringify({
+      ...(!workspaceUser.archived && { archived: true }),
+      ...(needsMove && { orgUnitPath: OFFBOARDED_WORKSPACE_ORG_UNIT }),
+    }),
   });
 
-  if (!response.ok) throw new Error(`Google Workspace org unit update failed (${response.status})`);
-
-  const moved = await response.json();
-  if (moved.id !== workspaceUser.id || moved.orgUnitPath !== OFFBOARDED_WORKSPACE_ORG_UNIT) {
-    throw new Error("Google Workspace org unit update could not be confirmed");
+  if (!response.ok) throw new Error(`Google Workspace archive failed (${response.status})`);
+  // Directory reads can briefly return the old state. Retry only the read.
+  for (const delay of [0, 500, 1500, 3000]) {
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    const verified = await getWorkspaceUser(workspaceUser.id);
+    if (!verified || verified.id !== workspaceUser.id || verified.primaryEmail?.toLowerCase() !== workEmail) {
+      throw new Error("Google Workspace archive identity could not be confirmed");
+    }
+    if (verified.archived && verified.orgUnitPath === OFFBOARDED_WORKSPACE_ORG_UNIT) {
+      return "archived";
+    }
   }
-  return "moved";
+  throw new Error("Google Workspace archive could not be confirmed");
 }
 
 export interface UpdateWorkspaceUserRecoveryInput {

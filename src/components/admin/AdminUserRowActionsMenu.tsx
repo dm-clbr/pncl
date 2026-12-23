@@ -258,7 +258,7 @@ export default function AdminUserRowActionsMenu({
           {!isSelf && (
             <>
               <div className="admin-actions-menu-divider" role="separator" aria-hidden="true" />
-              {onOffboard && agent.role === "agent" && (!agent.offboardedAt || !agent.googleWorkspaceOffboarded) && (
+              {onOffboard && agent.role === "agent" && (!agent.offboardedAt || !agent.googleWorkspaceOffboarded || agent.googleWorkspaceStatus !== "archived") && (
                 <button
                   type="button"
                   className="admin-actions-menu-item"
@@ -266,7 +266,7 @@ export default function AdminUserRowActionsMenu({
                   onClick={() => runAction(() => onOffboard(agent))}
                 >
                   <UserMinus size={15} aria-hidden="true" />
-                  {agent.offboardedAt ? "Move Google account to Offboarded" : "Offboard agent"}
+                  {agent.offboardedAt ? "Retry Google archive" : "Offboard agent"}
                 </button>
               )}
               <button

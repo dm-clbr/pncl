@@ -47,6 +47,8 @@ function googleStatusLabel(status: GoogleWorkspaceStatus | null | undefined): st
   switch (status) {
     case "active":
       return "Active";
+    case "archived":
+      return "Archived";
     case "auto_suspended":
       return "Auto-suspended";
     case "suspended":
@@ -66,6 +68,7 @@ function googleStatusClass(status: GoogleWorkspaceStatus | null | undefined): st
       return " error";
     case "suspended":
       return " error";
+    case "archived":
     case "not_found":
       return " skipped";
     default:
@@ -165,6 +168,7 @@ export default function AdminUsers() {
 
   const googleFilterCounts = useMemo(() => ({
     all: agents.length,
+    archived: agents.filter((agent) => agent.googleWorkspaceStatus === "archived").length,
     active: agents.filter((agent) => agent.googleWorkspaceStatus === "active").length,
     auto_suspended: agents.filter((agent) => agent.googleWorkspaceStatus === "auto_suspended").length,
     suspended: agents.filter((agent) => agent.googleWorkspaceStatus === "suspended").length,
@@ -357,20 +361,25 @@ export default function AdminUsers() {
     const token = session?.access_token;
     if (!token || !isAdmin(user) || offboardingId) return;
     const message = agent.offboardedAt
-      ? `Move ${agent.email} to Offboarded in Google Workspace?`
-      : `Offboard ${agent.name} (${agent.email})? This ends their PNCL portal access, keeps their account records available to admins, and moves their Google Workspace account to Offboarded.`;
-    if (!window.confirm(message)) return;
+      ? `Retry Google archiving for ${agent.email}?`
+      : `Offboard ${agent.name} (${agent.email})? This ends portal access and keeps their PNCL records.`;
+    const archiveNotice = "Google will move the account to Offboarded and replace the active license with a paid Archived User license. Existing data stays available to admins. Sign-in and incoming mail stop.";
+    if (!window.confirm(`${message}\n\n${archiveNotice}`)) return;
 
     setOffboardingId(agent.id);
     try {
-      const { offboardedAt, googleMove } = await offboardAgent(token, agent.id);
-      patchAgent(agent.id, { offboardedAt, googleWorkspaceOffboarded: googleMove === "moved" });
-      if (googleMove === "moved") {
-        toast.success(`${agent.name}'s Google Workspace account is in Offboarded. PNCL portal access is revoked.`);
+      const { offboardedAt, googleMove, googleArchive } = await offboardAgent(token, agent.id);
+      patchAgent(agent.id, {
+        offboardedAt,
+        googleWorkspaceOffboarded: googleMove === "moved",
+        ...(googleArchive === "archived" && { googleWorkspaceStatus: "archived" as const }),
+      });
+      if (googleArchive === "archived") {
+        toast.success(`PNCL access revoked. Google archived ${agent.email}. License changes can take up to 24 hours.`);
       } else if (googleMove === "not_found") {
         toast.warning(`PNCL portal access is revoked. No Google Workspace account was found for ${agent.email}.`);
       } else {
-        toast.warning("PNCL portal access is revoked. Use Actions → Move Google account to Offboarded to retry the Google Workspace move.");
+        toast.warning("PNCL access revoked. Google archiving is unconfirmed and the full license may still be billed. Use Actions → Retry Google archive.");
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Unable to offboard agent");
@@ -457,6 +466,7 @@ export default function AdminUsers() {
             onChange={(event) => setGoogleFilter(event.target.value as GoogleStatusFilter)}
           >
             <option value="all">All ({googleFilterCounts.all})</option>
+            <option value="archived">Archived ({googleFilterCounts.archived})</option>
             <option value="active">Active ({googleFilterCounts.active})</option>
             <option value="auto_suspended">Auto-suspended ({googleFilterCounts.auto_suspended})</option>
             <option value="suspended">Suspended ({googleFilterCounts.suspended})</option>

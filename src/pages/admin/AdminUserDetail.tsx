@@ -94,6 +94,8 @@ function googleStatusLabel(status: GoogleWorkspaceStatus | "unknown" | null | un
   switch (status) {
     case "active":
       return "Active";
+    case "archived":
+      return "Archived";
     case "auto_suspended":
       return "Auto-suspended";
     case "suspended":

@@ -4,7 +4,7 @@ import type { PortalRole } from "@/lib/roles";
 
 export type GenesisAccountStatus = "pending" | "created" | "skipped";
 
-export type GoogleWorkspaceStatus = "active" | "suspended" | "auto_suspended" | "not_found";
+export type GoogleWorkspaceStatus = "active" | "archived" | "suspended" | "auto_suspended" | "not_found";
 
 export interface AgentOnboardingDetails {
   legalName: string;
@@ -404,7 +404,11 @@ export async function deleteUser(
 export async function offboardAgent(
   accessToken: string,
   userId: string,
-): Promise<{ offboardedAt: string; googleMove: "moved" | "not_found" | "failed" }> {
+): Promise<{
+  offboardedAt: string;
+  googleMove: "moved" | "not_found" | "failed";
+  googleArchive?: "archived" | "not_found" | "failed";
+}> {
   return adminFetch("admin-offboard-agent", accessToken, {
     method: "POST",
     body: JSON.stringify({ userId }),

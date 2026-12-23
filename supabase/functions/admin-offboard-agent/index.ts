@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { AdminAuthError, requireAdmin } from "../_shared/adminAuth.ts";
 import { errorResponse, handleCors, jsonResponse } from "../_shared/cors.ts";
-import { moveWorkspaceUserToOffboarded } from "../_shared/googleWorkspace.ts";
+import { archiveWorkspaceUser } from "../_shared/googleWorkspace.ts";
 import { logOnboarding } from "../_shared/logger.ts";
 import { isValidReferrerUserId } from "../_shared/onboarding.ts";
 
@@ -29,16 +29,18 @@ serve(async (req) => {
       const { data, error: lookupError } = await adminClient.auth.admin.getUserById(userId);
       if (lookupError || !data.user?.email) throw new Error("Unable to load the agent's work email");
 
-      const googleMove = await moveWorkspaceUserToOffboarded(data.user.email);
-      logOnboarding("admin_agent_offboarded", { adminId: admin.id, userId, googleMove });
-      return jsonResponse({ offboardedAt, googleMove });
+      const googleArchive = await archiveWorkspaceUser(data.user.email);
+      // Older portal clients use googleMove to offer retries.
+      const googleMove = googleArchive === "archived" ? "moved" : "not_found";
+      logOnboarding("admin_agent_offboarded", { adminId: admin.id, userId, googleMove, googleArchive });
+      return jsonResponse({ offboardedAt, googleMove, googleArchive });
     } catch (error) {
       logOnboarding("admin_offboard_workspace_failed", {
         adminId: admin.id,
         userId,
         error: error instanceof Error ? error.message : "Unknown error",
       }, "error");
-      return jsonResponse({ offboardedAt, googleMove: "failed" });
+      return jsonResponse({ offboardedAt, googleMove: "failed", googleArchive: "failed" });
     }
   } catch (error) {
     if (error instanceof AdminAuthError) return errorResponse(error.message, error.status, error.code);
