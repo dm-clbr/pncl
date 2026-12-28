@@ -105,7 +105,7 @@ export default function PortalLeadSpplySnapshot({ userId }: { userId: string | u
         status.ownershipVerified === true,
     });
   }, [userId, email]);
-  const setupEnabled = import.meta.env.VITE_PNCL_HUB_SETUP_ENABLED === "true" &&
+  const setupEnabled = !user?.app_metadata?.guest && import.meta.env.VITE_PNCL_HUB_SETUP_ENABLED === "true" &&
     Boolean(userId && user?.id === userId && session?.user.id === userId &&
       user.email_confirmed_at && /^[^\s@]+@thepncl\.com$/.test(email));
   const verified = setupEnabled && verification?.userId === userId &&

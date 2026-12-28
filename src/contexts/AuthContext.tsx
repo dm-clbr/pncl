@@ -186,3 +186,8 @@ export function isEmailConfirmed(user: User | null): boolean {
 export function mustChangePassword(user: User | null): boolean {
   return user?.user_metadata?.must_change_password === true;
 }
+
+export function GuestAuth({session,exit,children}:{session:Session;exit:()=>void;children:ReactNode}){
+  return <AuthContext.Provider value={{user:session.user,session,loading:false,authError:null,
+    retryAuth:exit,signOut:async()=>exit(),signInWithGoogle:async()=>exit()}}>{children}</AuthContext.Provider>;
+}

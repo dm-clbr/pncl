@@ -202,7 +202,7 @@ export default function PortalProfile() {
 
   useEffect(() => {
     const token = session?.access_token;
-    if (!w9Submitted || !token) {
+    if (session?.user?.app_metadata?.guest || !w9Submitted || !token) {
       setW9PdfUrl(null);
       return;
     }
@@ -233,7 +233,7 @@ export default function PortalProfile() {
 
   useEffect(() => {
     const token = session?.access_token;
-    if (!icaSubmitted || !token) {
+    if (session?.user?.app_metadata?.guest || !icaSubmitted || !token) {
       setIcaPdfUrl(null);
       return;
     }
@@ -694,7 +694,7 @@ export default function PortalProfile() {
                       required
                     />
 
-                    <Field
+                    {!user?.app_metadata?.guest && <Field
                       label="Phone number"
                       id="profile-phone"
                       hint="Pre-filled from your onboarding record when available. Required to complete your profile and generate your PDF business card."
@@ -709,15 +709,16 @@ export default function PortalProfile() {
                       required
                       pattern="\d{3}-\d{3}-\d{4}"
                       title="Enter a 10-digit phone number"
-                    />
+                    />}
 
                     <div className="portal-profile-readonly">
                       <span className="portal-field-label">Verified PNCL work email</span>
                       <p>{agentEmail || "Not available"}</p>
                     </div>
 
-                    <PortalLeadSpplyUserId />
+                    {!user?.app_metadata?.guest && <PortalLeadSpplyUserId />}
 
+                  {!user?.app_metadata?.guest && <>
                     <Field
                       label="Personal recovery email"
                       id="profile-recovery-email"
@@ -750,8 +751,10 @@ export default function PortalProfile() {
                         </button>
                       )}
                     </div>
+                  </>}
                   </Pane>
 
+                  {!user?.app_metadata?.guest && <>
                   <Pane title="Address">
                     <Field
                       label="Street address"
@@ -857,9 +860,10 @@ export default function PortalProfile() {
                       />
                     </div>
                   </Pane>
+                  </>}
 
-                  {user?.id&&<ProfileSyncFields ref={profileSyncRef} userId={user.id} system="pncl" nativeDirty={dirty} onDirty={setSyncDirty}/>}
-                  <div className="portal-profile-savebar">
+                  {user?.id&&!user.app_metadata?.guest&&<ProfileSyncFields ref={profileSyncRef} userId={user.id} system="pncl" nativeDirty={dirty} onDirty={setSyncDirty}/>}
+                  {!user?.app_metadata?.guest && <div className="portal-profile-savebar">
                     <p className="portal-profile-savebar-note">
                       {dirty || syncDirty ? "Unsaved changes" : "All changes saved"}
                     </p>
@@ -870,7 +874,7 @@ export default function PortalProfile() {
                     >
                       {submitting ? "Saving..." : "Save profile"}
                     </button>
-                  </div>
+                  </div>}
                 </form>
               </>
             )}
@@ -883,7 +887,7 @@ export default function PortalProfile() {
             aria-labelledby="profile-tab-team"
             hidden={activeTab !== "team"}
           >
-            <PortalTeamDashboard />
+            {user?.app_metadata?.guest ? <Link className="portal-profile-btn" to="/portal/team">View team hierarchy</Link> : <PortalTeamDashboard />}
           </div>
 
           <div
@@ -1037,8 +1041,8 @@ export default function PortalProfile() {
             hidden={activeTab !== "carriers"}
           >
             <div className="portal-profile-carriers">
-              <PortalSureLcLinks todos={resolvedTodos} />
-              <PortalCarrierCredentials />
+              {!user?.app_metadata?.guest && <PortalSureLcLinks todos={resolvedTodos} />}
+              {user?.app_metadata?.guest ? <p>Carrier credentials are private.</p> : <PortalCarrierCredentials />}
             </div>
           </div>
 

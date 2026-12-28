@@ -387,7 +387,7 @@ export default function PortalDashboard() {
   };
 
   // 01 Referral links. No count; the panel owns the copy and the team dashboard link.
-  {
+  if (!portalUser?.app_metadata?.guest) {
     const spot = slot();
     tiles.push(
       <PortalTile
@@ -468,7 +468,7 @@ export default function PortalDashboard() {
             />
           ))}
 
-          {recoveryEmailNoticeContent && (
+          {!portalUser?.app_metadata?.guest && recoveryEmailNoticeContent && (
             <PortalNoticeBanner
               role={recoveryEmailNotice === "error" ? "alert" : "status"}
               icon={<Shield size={20} strokeWidth={2.25} />}

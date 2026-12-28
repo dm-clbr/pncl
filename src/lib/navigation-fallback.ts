@@ -5,6 +5,7 @@
  * not index.html.
  */
 export const NAVIGATION_FALLBACK_DENYLIST = [
+  /^\/guest\.html$/,
   /^\/api\//,
   /^\/documents\//,
 ] as const;

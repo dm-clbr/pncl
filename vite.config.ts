@@ -80,6 +80,7 @@ export default defineConfig(({ mode }) => ({
   },
   build: {
     rollupOptions: {
+      input: { index: path.resolve(__dirname, "index.html"), guest: path.resolve(__dirname, "guest.html") },
       output: {
         manualChunks(id: string) {
           if (id.includes("zipcodes-us")) {

@@ -394,3 +394,7 @@ verify_jwt = true
 # Authenticated with a short-lived, one-use database cron wake token.
 [functions.onboarding-capacity-worker]
 verify_jwt = false
+
+# Separate, short-lived guest authentication. No employee session is issued.
+[functions.guest-view]
+verify_jwt = false

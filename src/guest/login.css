@@ -1,0 +1,120 @@
+body {
+  margin: 0;
+}
+#guest-login {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 85% 105%, #c39172, transparent 53%),
+    radial-gradient(ellipse at 5% 0, #885740, transparent 50%), #171312;
+  color: #fff;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+#guest-form {
+  box-sizing: border-box;
+  width: min(420px, 92vw);
+  padding: clamp(26px, 5vw, 44px);
+  border: 1px solid #ffffff38;
+  border-radius: 24px;
+  background: #171412ec;
+  box-shadow: 0 26px 80px #0003;
+}
+#guest-form h1 {
+  font-size: 30px;
+  letter-spacing: -0.04em;
+  font-weight: 550;
+  margin: 32px 0 4px;
+}
+#guest-form p {
+  color: #ccc4bd;
+  margin: 0;
+  font-size: 15px;
+}
+#guest-form label {
+  display: block;
+  margin-top: 22px;
+  font-size: 14px;
+}
+#guest-form input,
+#guest-form button {
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 16px;
+  width: 100%;
+  border-radius: 11px;
+  border: 1px solid #ffffff40;
+  min-height: 48px;
+  padding: 10px 14px;
+  color: white;
+  background: #ffffff09;
+  margin-top: 6px;
+}
+#guest-form button {
+  color: #211a16;
+  background: #f4ebdf;
+  cursor: pointer;
+  margin-top: 28px;
+  font-weight: 600;
+}
+#guest-form button:disabled {
+  opacity: 0.65;
+}
+#guest-form [role="alert"]:not(:empty) {
+  margin-top: 14px;
+  color: #ffbaa3;
+}
+#guest-strip:not([hidden]) {
+  pointer-events: auto;
+  position: fixed;
+  right: 12px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  z-index: 2147483646;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #211c18;
+  color: #fff;
+  border: 1px solid #fff4;
+  box-shadow: 0 3px 15px #1113;
+  border-radius: 16px;
+  padding: 6px 8px 6px 14px;
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+}
+#guest-strip strong {
+  font-weight: 500;
+}
+#guest-strip button,
+#guest-strip a {
+  font: inherit;
+  cursor: pointer;
+  color: #ffead1;
+  text-decoration: underline;
+}
+#guest-strip button {
+  background: #f6efe5;
+  color: #222;
+  border-radius: 10px;
+  border: 0;
+  padding: 6px 10px;
+  text-decoration: none;
+}
+@media (max-width: 760px) {
+  #guest-strip:not([hidden]) {
+    right: 5px;
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 10px);
+    font-size: 12px;
+    gap: 8px;
+  }
+  #guest-strip strong {
+    max-width: 38vw;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
